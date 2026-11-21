@@ -113,7 +113,7 @@ class ByzantineContagemUnicaSweepTest {
 
     private String[] sweep(String nome, String... extra) {
         List<String> a = new ArrayList<>(List.of("--out=" + tmp.resolve(nome).resolve("s.csv"), "--seed=1", "--duration=10",
-                "--trials=0", "--attack=WITHHOLD"));
+                "--trials=0", "--attack=WITHHOLD", "--max-pdv-pct=0.5" /* FIXTURE: sem padrao (ADR-0015 Q20-A) */));
         a.addAll(List.of(extra));
         return a.toArray(new String[0]);
     }

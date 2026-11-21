@@ -210,7 +210,7 @@ class NetworkSizingTest {
         assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(new String[]{
                 "--type=POS", "--validators=10", "--trials=1", "--seed=1", "--n-semantics=x", "--out=" + tmp.resolve("d.csv")}));
         assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(new String[]{
-                "--type=POSA", "--validators=1", "--trials=1", "--seed=1", "--n-semantics=nodes", "--out=" + tmp.resolve("e.csv")}));
+                "--type=POSA", "--validators=1", "--trials=1", "--seed=1", "--max-pdv-pct=0.5", "--n-semantics=nodes", "--out=" + tmp.resolve("e.csv")}));
         assertFalse(Files.exists(tmp.resolve("a")) || Files.exists(tmp.resolve("a2")) || Files.exists(tmp.resolve("a3"))
                 || Files.exists(tmp.resolve("b")) || Files.exists(tmp.resolve("c"))
                 || Files.exists(tmp.resolve("d.csv")) || Files.exists(tmp.resolve("e.csv")),
@@ -341,7 +341,7 @@ class NetworkSizingTest {
         }
         for (String tipo : new String[]{"POS", "POSA"}) {
             IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(
-                    new String[]{"--type=" + tipo.toLowerCase(), "--validators=10", "--max-byz=0", "--trials=0",
+                    new String[]{"--type=" + tipo.toLowerCase(), "--validators=10", "--max-byz=0", "--max-pdv-pct=0.5", "--trials=0",
                             "--duration=10", "--seed=1", "--attack=SILENT", "--out=" + tmp.resolve(tipo).resolve("s.csv")}), tipo);
             assertTrue(e.getMessage().contains("--n-semantics e obrigatoria"), e.getMessage());
         }
@@ -381,7 +381,7 @@ class NetworkSizingTest {
     /** Roda o sweep com 0 trials (sem simular): grava o cabecalho e falha alto em NAO_MEDIDO; devolve o CSV bruto. */
     private String sweepSoCabecalho(String nome, String... extra) throws IOException {
         Path csv = tmp.resolve(nome).resolve("sweep.csv");
-        List<String> args = new ArrayList<>(List.of("--type=POS", "--validators=10", "--max-byz=0", "--trials=0",
+        List<String> args = new ArrayList<>(List.of("--type=POS", "--validators=10", "--max-byz=0", "--max-pdv-pct=0.5", "--trials=0",
                 "--duration=10", "--seed=1", "--attack=SILENT", "--out=" + csv));
         args.addAll(List.of(extra));
         assertThrows(IllegalStateException.class, () -> ByzantineSweep.run(args.toArray(new String[0])));
@@ -396,7 +396,7 @@ class NetworkSizingTest {
     void sweepLegacyNaoEscreveComentariosNoCsvEnodesEscreve() throws IOException {
         final String cabecalho = "protocol,n,f,trials,avgPdv,stdPdv,avgFinalizationTime,stdFinalizationTime,"
                 + "avgConfirmationLatency,stdConfirmationLatency,avgBlockCount,stdBlockCount,avgTraffic,stdTraffic,"
-                + "avgEmpiricalBFT_pct,stdEmpiricalBFT_pct,secureCount\n";
+                + "avgEmpiricalBFT_pct,stdEmpiricalBFT_pct,trialsPdvAcimaDoLimiar\n";
         // D2: POS separa a autoentrega: sem linha '#' de DIMENSIONAMENTO no legacy; so as 2 linhas '#' de D2 (semantica,
         // semente/versao/granularidade) e as 2 colunas aditivas NO FIM do cabecalho (as 17 de antes intactas)
         final String colunasD2 = ",avgSelfDelivery_MB,stdSelfDelivery_MB";
@@ -407,7 +407,7 @@ class NetworkSizingTest {
         assertFalse(legacy.contains("n_semantics"), "legacy: nenhuma linha '#' de dimensionamento");
         assertEquals(cabecalho.trim() + colunasD2, legLinhas.get(2));
         IllegalArgumentException semFlag = assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(
-                new String[]{"--type=POS", "--validators=10", "--max-byz=0", "--trials=0", "--duration=10", "--seed=1",
+                new String[]{"--type=POS", "--validators=10", "--max-byz=0", "--max-pdv-pct=0.5", "--trials=0", "--duration=10", "--seed=1",
                         "--attack=SILENT", "--out=" + tmp.resolve("padrao").resolve("sweep.csv")}));
         assertTrue(semFlag.getMessage().contains("--n-semantics e obrigatoria"), semFlag.getMessage());
 

@@ -32,14 +32,14 @@ class ByzantineSweepAutoentregaCsvTest {
     private static final String CABECALHO_BASELINE =
             "protocol,n,f,trials,avgPdv,stdPdv,avgFinalizationTime,stdFinalizationTime,avgConfirmationLatency,"
                     + "stdConfirmationLatency,avgBlockCount,stdBlockCount,avgTraffic,stdTraffic,avgEmpiricalBFT_pct,"
-                    + "stdEmpiricalBFT_pct,secureCount";
+                    + "stdEmpiricalBFT_pct,trialsPdvAcimaDoLimiar";
     private static final String COLUNAS_NOVAS = ",avgSelfDelivery_MB,stdSelfDelivery_MB";
     private static final String[] SEPARAM = {"VOTING", "POS", "POSA", "POW"};
 
     /** Roda o sweep com 0 trials (so grava o cabecalho e falha alto em NAO_MEDIDO) e devolve o CSV bruto. */
     private String soCabecalho(String tipo, String... extra) throws IOException {
         Path csv = tmp.resolve("so-" + tipo + extra.length).resolve("s.csv");
-        List<String> a = new ArrayList<>(List.of("--type=" + tipo, "--seed=12345" /* FIXTURE: sem padrao (ADR-0015 Q26-A) */, "--validators=10", "--max-byz=0", "--trials=0",
+        List<String> a = new ArrayList<>(List.of("--type=" + tipo, "--seed=12345" /* FIXTURE: sem padrao (ADR-0015 Q26-A) */, "--max-pdv-pct=0.5", "--validators=10", "--max-byz=0", "--trials=0",
                 "--duration=10", "--attack=WITHHOLD", "--n-semantics=legacy", "--out=" + csv));
         a.addAll(List.of(extra));
         assertThrows(IllegalStateException.class, () -> ByzantineSweep.run(a.toArray(new String[0])), tipo);
@@ -130,7 +130,7 @@ class ByzantineSweepAutoentregaCsvTest {
     void conservacao_antigo_igual_novo_mais_coluna_contra_o_csv_bruto_por_trial() throws IOException {
         Path out = tmp.resolve("e2e").resolve("s.csv");
         ByzantineSweep.run(new String[] {"--type=VOTING", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=ROTATING", "--validators=10", "--max-byz=1", "--trials=1", "--duration=40",
-                "--attack=EQUIVOCATION", "--seed=1", "--out=" + out});
+                "--attack=EQUIVOCATION", "--seed=1", "--max-pdv-pct=0.5", "--out=" + out});
         List<String> linhas = Files.readAllLines(out);
         assertTrue(linhas.get(0).startsWith("# D2 ") && linhas.get(1).startsWith("# Seed=1 "), linhas.toString());
         List<String> dados = linhas.stream().filter(l -> !l.startsWith("#")).toList();

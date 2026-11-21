@@ -165,6 +165,7 @@ def sweep(raiz, saida: Path, tipo, n, maxbyz, ataque, semente, trials=1, dur=30,
         extras = [*extras, "--pbft-leader-policy=ROTATING"]  # PI-14: politica obrigatoria; ROTATING = T6
     return java(raiz, ["jabs.example.ByzantineSweep", f"--type={tipo}", f"--validators={n}", f"--max-byz={maxbyz}",
                        f"--trials={trials}", f"--duration={dur}", f"--attack={ataque}", f"--seed={semente}",
+                       "--max-pdv-pct=0.5",  # explicito (ADR-0015 Q20-A); antigo padrao, so descritivo
                        f"--out={saida / 's.csv'}", *extras])
 
 
