@@ -51,6 +51,7 @@ def montar_cmd(cp, a, destino: Path, jvm=()):
     return ["java", *jvm, "-cp", cp, "jabs.example.ByzantineSweep", f"--type={a.tipo}",
             f"--validators={a.validators}", f"--max-byz={a.max_byz}", f"--trials={a.trials}",
             f"--duration={a.duration}", f"--attack={a.attack}", f"--seed={a.semente}",
+            "--max-pdv-pct=0.5",  # explicito (ADR-0015 Q20-A, sem padrao); 0.5 era o antigo padrao, so descritivo
             f"--out={destino / 's.csv'}", *getattr(a, "extra_flag", [])]
 
 

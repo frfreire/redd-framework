@@ -57,7 +57,7 @@ public final class SweepR2Rodar {
             Files.createDirectories(d);
             String cp = raiz.resolve("target/classes") + ":" + Files.readString(raiz.resolve("target/cp.txt")).trim();
             List<String> cmd = new ArrayList<>(List.of("java", "-cp", cp, "jabs.example.ByzantineSweep", "--type=" + tipo,
-                    "--validators=" + n, "--max-byz=1", "--trials=1", "--duration=" + dur, "--seed=1",
+                    "--validators=" + n, "--max-byz=1", "--trials=1", "--duration=" + dur, "--seed=1", "--max-pdv-pct=0.5",
                     "--attack=" + atk, "--out=" + d.resolve("sweep.csv")));
             Files.writeString(resumo, "CMD " + nomes[i] + " " + String.join(" ", cmd) + System.lineSeparator(),
                     StandardOpenOption.APPEND);
