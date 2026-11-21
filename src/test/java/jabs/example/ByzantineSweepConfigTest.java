@@ -25,7 +25,7 @@ class ByzantineSweepConfigTest {
 
     private String[] args(String... extra) {
         // --seed e FIXTURE de teste (antigo padrao): --trials e --seed nao tem mais padrao (ADR-0015 Q26-A)
-        String[] base = {"--out=" + tmp.resolve("sweep.csv"), "--seed=12345"};
+        String[] base = {"--out=" + tmp.resolve("sweep.csv"), "--seed=12345", "--max-pdv-pct=0.5"};
         String[] all = new String[base.length + extra.length];
         System.arraycopy(base, 0, all, 0, base.length);
         System.arraycopy(extra, 0, all, base.length, extra.length);
@@ -44,16 +44,40 @@ class ByzantineSweepConfigTest {
     @Test
     void trialsESeedSaoObrigatoriosSemPadrao() {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(
-                new String[] {"--type=VOTING", "--validators=10", "--seed=1", "--out=" + tmp.resolve("a.csv")}));
+                new String[] {"--type=VOTING", "--validators=10", "--seed=1", "--max-pdv-pct=0.5", "--out=" + tmp.resolve("a.csv")}));
         assertTrue(e.getMessage().contains("--trials"), e.getMessage());
         e = assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(
-                new String[] {"--type=VOTING", "--validators=10", "--trials=1", "--out=" + tmp.resolve("b.csv")}));
+                new String[] {"--type=VOTING", "--validators=10", "--trials=1", "--max-pdv-pct=0.5", "--out=" + tmp.resolve("b.csv")}));
         assertTrue(e.getMessage().contains("--seed"), e.getMessage());
         e = assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(
-                new String[] {"--type=VOTING", "--validators=10", "--trials=", "--seed=1", "--out=" + tmp.resolve("c.csv")}));
+                new String[] {"--type=VOTING", "--validators=10", "--trials=", "--seed=1", "--max-pdv-pct=0.5", "--out=" + tmp.resolve("c.csv")}));
         assertTrue(e.getMessage().contains("--trials"), e.getMessage());
         assertFalse(Files.exists(tmp.resolve("a.csv")) || Files.exists(tmp.resolve("b.csv")) || Files.exists(tmp.resolve("c.csv")),
                 "nada deve ser gravado quando falta trials ou seed");
+    }
+
+    /** ADR-0015 Q20-A: --max-pdv-pct e obrigatorio, sem padrao (antes 0,5); falha antes de gravar; nao e veredito. */
+    @Test
+    void maxPdvPctEObrigatorioSemPadraoEDescritivo() {
+        for (String ruim : new String[] {null, "--max-pdv-pct=", "--max-pdv-pct=  "}) {
+            java.util.List<String> a = new java.util.ArrayList<>(java.util.List.of("--type=VOTING", "--validators=10", "--trials=1",
+                    "--seed=1", "--out=" + tmp.resolve("p.csv")));
+            if (ruim != null) {
+                a.add(ruim);
+            }
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                    () -> ByzantineSweep.run(a.toArray(new String[0])), String.valueOf(ruim));
+            assertTrue(e.getMessage().contains("--max-pdv-pct") && e.getMessage().contains("obrigatorio"), e.getMessage());
+        }
+        assertFalse(Files.exists(tmp.resolve("p.csv")), "nada gravado sem o limiar");
+        assertThrows(NumberFormatException.class, () -> ByzantineSweep.run(new String[] {"--type=VOTING", "--validators=10",
+                "--trials=1", "--seed=1", "--max-pdv-pct=abc", "--out=" + tmp.resolve("p.csv")}));
+        // descritivo: so compara, sem outra regra (sem BFT teorico, sem 'zero blocos = inseguro')
+        assertTrue(ByzantineSweep.pdvAcimaDoLimiar(0.6, 0.5));
+        assertFalse(ByzantineSweep.pdvAcimaDoLimiar(0.5, 0.5));
+        assertFalse(ByzantineSweep.pdvAcimaDoLimiar(0.0, 0.5));
+        assertEquals(-1, ByzantineSweep.header("VOTING").indexOf("secureCount"), "a coluna secureCount deixou de existir");
+        assertTrue(ByzantineSweep.header("VOTING").contains("trialsPdvAcimaDoLimiar"));
     }
 
     /** Seed em branco equivale a ausente; nao numerica segue erro de parse e nunca vira padrao; nada e gravado. */
@@ -61,11 +85,11 @@ class ByzantineSweepConfigTest {
     void seedEmBrancoOuNaoNumericaFalhaAntesDeGravar() {
         for (String ruim : new String[] {"--seed=", "--seed=   "}) {
             IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(
-                    new String[] {"--type=VOTING", "--validators=10", "--trials=1", ruim, "--out=" + tmp.resolve("d.csv")}), ruim);
+                    new String[] {"--type=VOTING", "--validators=10", "--trials=1", "--max-pdv-pct=0.5", ruim, "--out=" + tmp.resolve("d.csv")}), ruim);
             assertTrue(e.getMessage().contains("--seed") && e.getMessage().contains("obrigatorio"), ruim + ": " + e.getMessage());
         }
         assertThrows(NumberFormatException.class, () -> ByzantineSweep.run(
-                new String[] {"--type=VOTING", "--validators=10", "--trials=0", "--seed=abc", "--out=" + tmp.resolve("d.csv")}));
+                new String[] {"--type=VOTING", "--validators=10", "--trials=0", "--seed=abc", "--max-pdv-pct=0.5", "--out=" + tmp.resolve("d.csv")}));
         assertFalse(Files.exists(tmp.resolve("d.csv")), "semente invalida nao deve gravar nada");
     }
 

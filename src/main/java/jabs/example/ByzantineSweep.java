@@ -37,6 +37,24 @@ public class ByzantineSweep {
         return value;
     }
 
+    /**
+     * {@code --max-pdv-pct} e OBRIGATORIO, sem padrao (ADR-0015 Q20-A e Q19-A): o limiar de Pdv deixou de decidir um
+     * veredito "seguro/inseguro" e so alimenta a coluna descritiva {@code trialsPdvAcimaDoLimiar}. O valor continua a
+     * definir com o humano (o 0,5 % antigo nao tinha fonte).
+     */
+    private static String requiredPdvLimit(java.util.Map<String, String> cli) {
+        String value = cli.get("max-pdv-pct");
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("--max-pdv-pct e obrigatorio e nao tem valor padrao (ADR-0015 Q20-A)");
+        }
+        return value;
+    }
+
+    /** Descritivo: o Pdv de um trial esta ACIMA do limiar escrito? Nao e um veredito de seguranca. */
+    static boolean pdvAcimaDoLimiar(double pdvPct, double limitePct) {
+        return pdvPct > limitePct;
+    }
+
     public static void main(String[] args) throws IOException {
         run(args);
     }
@@ -90,7 +108,7 @@ public class ByzantineSweep {
 
     /** Cabecalho de colunas de ANTES de D2 (e de hoje para os tipos que nao separam a autoentrega). */
     static final String BASE_HEADER =
-            "protocol,n,f,trials,avgPdv,stdPdv,avgFinalizationTime,stdFinalizationTime,avgConfirmationLatency,stdConfirmationLatency,avgBlockCount,stdBlockCount,avgTraffic,stdTraffic,avgEmpiricalBFT_pct,stdEmpiricalBFT_pct,secureCount";
+            "protocol,n,f,trials,avgPdv,stdPdv,avgFinalizationTime,stdFinalizationTime,avgConfirmationLatency,stdConfirmationLatency,avgBlockCount,stdBlockCount,avgTraffic,stdTraffic,avgEmpiricalBFT_pct,stdEmpiricalBFT_pct,trialsPdvAcimaDoLimiar";
 
     /** D2 (ADR-0015): colunas PROPRIAS e ADITIVAS da autoentrega, no FIM do cabecalho (MB por bloco, como avgTraffic). */
     static final String SELF_DELIVERY_COLUMNS = ",avgSelfDelivery_MB,stdSelfDelivery_MB";
@@ -186,6 +204,8 @@ public class ByzantineSweep {
         int trials = Integer.parseInt(requiredRunFlag(cli, "trials"));
         final String seedRaw = requiredRunFlag(cli, "seed");
         final long baseSeed = Long.parseLong(seedRaw);
+        // Q20-A: o limiar de Pdv e so DESCRITIVO (sem veredito, sem parada antecipada) e nao tem padrao (antes 0,5)
+        final double maxPdv = Double.parseDouble(requiredPdvLimit(cli));
         double duration = Double.parseDouble(cli.getOrDefault("duration", "600"));
         String type = cli.getOrDefault("type", "VOTING").toUpperCase(Locale.ROOT);
         ByzantineConfig.AttackType attack = resolveAttack(type, cli.get("attack"));
@@ -292,7 +312,6 @@ public class ByzantineSweep {
             bw.write('\n');
 
             for (int f : fValues) {
-                boolean anySecureInThisF = false;
                 int trialsExecuted = 0;
                 int trialsFailed = 0;
                 double sumPdv = 0.0;
@@ -310,7 +329,7 @@ public class ByzantineSweep {
                 double sumSelfMb = 0.0; // D2: autoentrega (MB/bloco), so dos trials em que foi medida
                 double sumSelfMbSq = 0.0;
                 int selfMeasured = 0;
-                int secureCount = 0;
+                int pdvAcimaDoLimiar = 0; // descritivo (ADR-0015 Q20-A): trials com Pdv acima do limiar, sem veredito
 
                 for (int t = 0; t < trials; t++) {
                     long seed = baseSeed + n * 1000L + t;
@@ -434,11 +453,8 @@ public class ByzantineSweep {
                                 throw new IllegalArgumentException("Unsupported protocol type: " + type);
                         }
 
-                        double maxPdv = Double.parseDouble(cli.getOrDefault("max-pdv-pct", "0.5"));
-                        boolean secure = metrics.evaluateSecurity(maxPdv);
-                        if (secure) {
-                            anySecureInThisF = true;
-                            secureCount++;
+                        if (pdvAcimaDoLimiar(metrics.getDoubleSpendSuccessProbability(), maxPdv)) {
+                            pdvAcimaDoLimiar++;
                         }
 
                         trialsExecuted++;
@@ -503,40 +519,6 @@ public class ByzantineSweep {
                 double stdTraffic = Math.sqrt(Math.max(0, (sumTrafficSq - (sumTraffic * sumTraffic) / trialsExecuted) / denom));
                 double stdEmpiricalBFT = Math.sqrt(Math.max(0, (sumEmpiricalBFTSq - (sumEmpiricalBFT * sumEmpiricalBFT) / trialsExecuted) / denom));
 
-                // Decide security using aggregated averages
-                double maxPdv = Double.parseDouble(cli.getOrDefault("max-pdv-pct", "0.5"));
-                // Map protocol type to ConsensusType
-                SimulationMetrics.ConsensusType consensusType;
-                switch (type) {
-                    case "VOTING":
-                    case "DAGSPER": // quorum 2f+1: tolerancia f < n/3, como VOTING
-                        consensusType = SimulationMetrics.ConsensusType.VOTING;
-                        break;
-                    case "POS":
-                        consensusType = SimulationMetrics.ConsensusType.POS;
-                        break;
-                    case "POW":
-                        consensusType = SimulationMetrics.ConsensusType.POW;
-                        break;
-                    case "POSA":
-                        consensusType = SimulationMetrics.ConsensusType.POS;
-                        break;
-                    default:
-                        consensusType = SimulationMetrics.ConsensusType.VOTING;
-                        break;
-                }
-
-                boolean avgSecure = SimulationMetrics.evaluateSecurityFromAverages(
-                        consensusType,
-                        maxPdv,
-                        avgPdv,
-                        avgEmpiricalBFT,
-                        n,
-                        f);
-
-                // Use averaged decision as indicator whether this f is considered secure
-                anySecureInThisF = avgSecure;
-
                 // write aggregated row: empiricalBFT reported as percentage
                 String row = String.format(Locale.ROOT,
                         "%s,%d,%d,%d,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.0f,%.0f,%.6f,%.6f,%.6f,%.6f,%d",
@@ -547,7 +529,7 @@ public class ByzantineSweep {
                         avgBlockCount, stdBlockCount,
                         avgTraffic, stdTraffic,
                         avgEmpiricalBFT * 100.0, stdEmpiricalBFT * 100.0,
-                        secureCount);
+                        pdvAcimaDoLimiar);
                 if (comAutoentrega) { // D2: 2 colunas aditivas no FIM; -1 se nenhum trial mediu a autoentrega
                     double[] self = selfDeliveryStats(sumSelfMb, sumSelfMbSq, selfMeasured);
                     row = new StringBuilder(row).append(',').append(selfFmt(self[0])).append(',').append(selfFmt(self[1])).toString();
@@ -555,14 +537,6 @@ public class ByzantineSweep {
                 bw.write(row);
                 bw.write('\n');
                 bw.flush();
-
-                // If averaged result reports insecure for this f, stop the sweep early
-                if (!anySecureInThisF) {
-                    System.out.println(String.format(Locale.ROOT,
-                            "Averaged decision: no secure result for f=%d (n=%d). Stopping further f values to save time.",
-                            f, n));
-                    // break;
-                }
             }
         }
 
