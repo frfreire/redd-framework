@@ -126,6 +126,29 @@ class ByzantineSweepAutoentregaCsvTest {
 
     // ---------- conservacao contra o CSV bruto (simulacao real) ----------
 
+    /**
+     * ADR-0015 Q20-A: o VALOR de {@code trialsPdvAcimaDoLimiar} e so "trials com Pdv > limiar", sem outra regra (sem BFT
+     * teorico, sem "zero blocos = inseguro"). Fim a fim, com 1 trial: limiar enorme -> 0 em todo f; limiar negativo
+     * (todo Pdv e >= 0) -> 1 em todo f. Mata "conta todos os trials", "conta so trials com blocos" e "nunca conta".
+     */
+    @Test
+    void coluna_trialsPdvAcimaDoLimiar_so_conta_pdv_acima_do_limiar_fim_a_fim() throws IOException {
+        for (String[] caso : new String[][] {{"1e9", "0"}, {"-1", "1"}}) {
+            Path out = tmp.resolve("lim" + caso[1]).resolve("s.csv");
+            ByzantineSweep.run(new String[] {"--type=VOTING", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=ROTATING",
+                    "--validators=10", "--max-byz=1", "--trials=1", "--duration=40", "--attack=EQUIVOCATION", "--seed=1",
+                    "--max-pdv-pct=" + caso[0], "--out=" + out});
+            List<String> dados = Files.readAllLines(out).stream().filter(l -> !l.startsWith("#")).toList();
+            List<String> cab = List.of(dados.get(0).split(","));
+            int i = cab.indexOf("trialsPdvAcimaDoLimiar");
+            assertTrue(i > 0, "coluna presente: " + cab);
+            assertEquals(3, dados.size(), "cabecalho + f=0 + f=1");
+            for (int k = 1; k < dados.size(); k++) {
+                assertEquals(caso[1], dados.get(k).split(",")[i], "limiar " + caso[0] + ", linha " + dados.get(k));
+            }
+        }
+    }
+
     @Test
     void conservacao_antigo_igual_novo_mais_coluna_contra_o_csv_bruto_por_trial() throws IOException {
         Path out = tmp.resolve("e2e").resolve("s.csv");

@@ -18,10 +18,10 @@ import java.nio.file.Paths;
 import java.util.Locale;
 
 /**
- * Utility to empirically sweep Byzantine validator counts and record security
- * results.
- * Generates an aggregated CSV with columns:
- * protocol,n,f,trial,seed,avgPdv,avgFinalizationTime,secure
+ * Utility to empirically sweep Byzantine validator counts and record DESCRIPTIVE results (no security verdict:
+ * ADR-0015 Q20-A). Generates an aggregated CSV with the columns of {@link #BASE_HEADER}, the last one being
+ * {@code trialsPdvAcimaDoLimiar} (trials whose Pdv is above the mandatory {@code --max-pdv-pct}, nothing else), plus the
+ * additive self-delivery columns for the types that separate it ({@link #SELF_DELIVERY_COLUMNS}).
  */
 public class ByzantineSweep {
 
