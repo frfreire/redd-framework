@@ -199,22 +199,48 @@ class NetworkSizingTest {
         assertTrue(semIgual.contains("argumento '--n-semantics' ignorado"), semIgual);
         // --n-semantics com valor invalido continua falhando alto, antes de qualquer simulacao ou arquivo
         assertThrows(IllegalArgumentException.class, () -> MVPComparison.main(new String[]{
-                "--protocols=AMBIFY", "--validators=4", "--n-semantics=NODES", "--output=" + tmp.resolve("a")}));
+                "--protocols=AMBIFY", "--validators=4", "--trials=1", "--seed=1" /* FIXTURE: sem padrao (ADR-0015 Q26-A); a falha testada e outra */, "--n-semantics=NODES", "--output=" + tmp.resolve("a")}));
         assertThrows(IllegalArgumentException.class, () -> MVPComparison.main(new String[]{
-                "--protocols=AMBIFY", "--validators=4", "--n-semantics=", "--output=" + tmp.resolve("a2")}));
+                "--protocols=AMBIFY", "--validators=4", "--trials=1", "--seed=1", "--n-semantics=", "--output=" + tmp.resolve("a2")}));
         assertThrows(IllegalArgumentException.class, () -> MVPComparison.main(new String[]{
-                "--protocols=AMBIFY", "--validators=4", "--n-semantics=nodes ", "--output=" + tmp.resolve("a3")}));
+                "--protocols=AMBIFY", "--validators=4", "--trials=1", "--seed=1", "--n-semantics=nodes ", "--output=" + tmp.resolve("a3")}));
         // n invalido em nodes continua falhando alto
         assertThrows(IllegalArgumentException.class, () -> MVPComparison.main(new String[]{
-                "--protocols=AMBIFY", "--validators=1", "--n-semantics=nodes", "--output=" + tmp.resolve("c")}));
+                "--protocols=AMBIFY", "--validators=1", "--trials=1", "--seed=1", "--n-semantics=nodes", "--output=" + tmp.resolve("c")}));
         assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(new String[]{
-                "--type=POS", "--validators=10", "--n-semantics=x", "--out=" + tmp.resolve("d.csv")}));
+                "--type=POS", "--validators=10", "--trials=1", "--seed=1", "--max-pdv-pct=0.5", "--n-semantics=x", "--out=" + tmp.resolve("d.csv")}));
         assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(new String[]{
-                "--type=POSA", "--validators=1", "--n-semantics=nodes", "--out=" + tmp.resolve("e.csv")}));
+                "--type=POSA", "--validators=1", "--trials=1", "--seed=1", "--max-pdv-pct=0.5", "--n-semantics=nodes", "--out=" + tmp.resolve("e.csv")}));
         assertFalse(Files.exists(tmp.resolve("a")) || Files.exists(tmp.resolve("a2")) || Files.exists(tmp.resolve("a3"))
                 || Files.exists(tmp.resolve("b")) || Files.exists(tmp.resolve("c"))
                 || Files.exists(tmp.resolve("d.csv")) || Files.exists(tmp.resolve("e.csv")),
                 "nada deve ser gravado quando a configuracao e invalida");
+    }
+
+    /** ADR-0015 Q26-A: o MVPComparison tambem exige --trials e --seed, sem padrao. */
+    @Test
+    void mvpComparisonExigeTrialsESeedSemPadrao() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> MVPComparison.main(
+                new String[] {"--protocols=MCO2", "--validators=16", "--seed=1", "--n-semantics=legacy", "--output=" + tmp.resolve("t1")}));
+        assertTrue(e.getMessage().contains("--trials"), e.getMessage());
+        e = assertThrows(IllegalArgumentException.class, () -> MVPComparison.main(
+                new String[] {"--protocols=MCO2", "--validators=16", "--trials=0", "--n-semantics=legacy", "--output=" + tmp.resolve("t2")}));
+        assertTrue(e.getMessage().contains("--seed"), e.getMessage());
+        // valor em branco equivale a ausente (nos dois); nao numerico segue erro de parse, nunca padrao
+        for (String ruim : new String[] {"--seed=", "--seed=   "}) {
+            e = assertThrows(IllegalArgumentException.class, () -> MVPComparison.main(
+                    new String[] {"--protocols=MCO2", "--validators=16", "--trials=0", ruim, "--n-semantics=legacy", "--output=" + tmp.resolve("t3")}),
+                    ruim);
+            assertTrue(e.getMessage().contains("obrigatorio"), ruim + ": " + e.getMessage());
+        }
+        e = assertThrows(IllegalArgumentException.class, () -> MVPComparison.main(
+                new String[] {"--protocols=MCO2", "--validators=16", "--trials=   ", "--seed=1", "--n-semantics=legacy", "--output=" + tmp.resolve("t4")}));
+        assertTrue(e.getMessage().contains("--trials") && e.getMessage().contains("obrigatorio"), e.getMessage());
+        assertThrows(NumberFormatException.class, () -> MVPComparison.main(
+                new String[] {"--protocols=MCO2", "--validators=16", "--trials=0", "--seed=abc", "--n-semantics=legacy", "--output=" + tmp.resolve("t5")}));
+        // falha antes de gravar qualquer coisa
+        assertFalse(Files.exists(tmp.resolve("t1")) || Files.exists(tmp.resolve("t2")) || Files.exists(tmp.resolve("t3"))
+                || Files.exists(tmp.resolve("t4")) || Files.exists(tmp.resolve("t5")), "nada deve ser gravado sem trials/seed validos");
     }
 
     /**
@@ -224,7 +250,7 @@ class NetworkSizingTest {
     @Test
     void flagDesconhecidaNaoAbortaMasAvisaSoNoStderr() throws IOException {
         Path out = tmp.resolve("typo");
-        String[] args = {"--protocols=MCO2", "--validators=16", "--trials=0", "--n-semantic=nodes", "--n-semantics=legacy", "--output=" + out};
+        String[] args = {"--protocols=MCO2", "--validators=16", "--trials=0", "--seed=12345" /* FIXTURE: sem padrao (ADR-0015 Q26-A) */, "--n-semantic=nodes", "--n-semantics=legacy", "--output=" + out};
         java.io.PrintStream so = System.out;
         java.io.ByteArrayOutputStream bufOut = new java.io.ByteArrayOutputStream();
         String err;
@@ -315,7 +341,7 @@ class NetworkSizingTest {
         }
         for (String tipo : new String[]{"POS", "POSA"}) {
             IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(
-                    new String[]{"--type=" + tipo.toLowerCase(), "--validators=10", "--max-byz=0", "--trials=0",
+                    new String[]{"--type=" + tipo.toLowerCase(), "--validators=10", "--max-byz=0", "--max-pdv-pct=0.5", "--trials=0",
                             "--duration=10", "--seed=1", "--attack=SILENT", "--out=" + tmp.resolve(tipo).resolve("s.csv")}), tipo);
             assertTrue(e.getMessage().contains("--n-semantics e obrigatoria"), e.getMessage());
         }
@@ -355,7 +381,7 @@ class NetworkSizingTest {
     /** Roda o sweep com 0 trials (sem simular): grava o cabecalho e falha alto em NAO_MEDIDO; devolve o CSV bruto. */
     private String sweepSoCabecalho(String nome, String... extra) throws IOException {
         Path csv = tmp.resolve(nome).resolve("sweep.csv");
-        List<String> args = new ArrayList<>(List.of("--type=POS", "--validators=10", "--max-byz=0", "--trials=0",
+        List<String> args = new ArrayList<>(List.of("--type=POS", "--validators=10", "--max-byz=0", "--max-pdv-pct=0.5", "--trials=0",
                 "--duration=10", "--seed=1", "--attack=SILENT", "--out=" + csv));
         args.addAll(List.of(extra));
         assertThrows(IllegalStateException.class, () -> ByzantineSweep.run(args.toArray(new String[0])));
@@ -370,7 +396,7 @@ class NetworkSizingTest {
     void sweepLegacyNaoEscreveComentariosNoCsvEnodesEscreve() throws IOException {
         final String cabecalho = "protocol,n,f,trials,avgPdv,stdPdv,avgFinalizationTime,stdFinalizationTime,"
                 + "avgConfirmationLatency,stdConfirmationLatency,avgBlockCount,stdBlockCount,avgTraffic,stdTraffic,"
-                + "avgEmpiricalBFT_pct,stdEmpiricalBFT_pct,secureCount\n";
+                + "avgEmpiricalBFT_pct,stdEmpiricalBFT_pct,trialsPdvAcimaDoLimiar\n";
         // D2: POS separa a autoentrega: sem linha '#' de DIMENSIONAMENTO no legacy; so as 2 linhas '#' de D2 (semantica,
         // semente/versao/granularidade) e as 2 colunas aditivas NO FIM do cabecalho (as 17 de antes intactas)
         final String colunasD2 = ",avgSelfDelivery_MB,stdSelfDelivery_MB";
@@ -381,7 +407,7 @@ class NetworkSizingTest {
         assertFalse(legacy.contains("n_semantics"), "legacy: nenhuma linha '#' de dimensionamento");
         assertEquals(cabecalho.trim() + colunasD2, legLinhas.get(2));
         IllegalArgumentException semFlag = assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(
-                new String[]{"--type=POS", "--validators=10", "--max-byz=0", "--trials=0", "--duration=10", "--seed=1",
+                new String[]{"--type=POS", "--validators=10", "--max-byz=0", "--max-pdv-pct=0.5", "--trials=0", "--duration=10", "--seed=1",
                         "--attack=SILENT", "--out=" + tmp.resolve("padrao").resolve("sweep.csv")}));
         assertTrue(semFlag.getMessage().contains("--n-semantics e obrigatoria"), semFlag.getMessage());
 

@@ -288,6 +288,7 @@ def sweep(raiz, saida: Path, tipo, n, maxbyz, ataque, semente, dur, extras=()):
     saida.mkdir(parents=True, exist_ok=True)
     return java(raiz, ["jabs.example.ByzantineSweep", f"--type={tipo}", f"--validators={n}", f"--max-byz={maxbyz}",
                        "--trials=1", f"--duration={dur}", f"--attack={ataque}", f"--seed={semente}",
+                       "--max-pdv-pct=0.5",  # explicito (ADR-0015 Q20-A); antigo padrao, so descritivo
                        f"--out={saida / 's.csv'}", *(["--pbft-max-future-horizon=1000", "--pbft-leader-policy=ROTATING"] if tipo == "VOTING" else []),
                        *(SEM_N if tipo in ("POS", "POSA") else []), *extras], timeout=3600)
 
