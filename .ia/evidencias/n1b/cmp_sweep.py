@@ -12,7 +12,7 @@ for ty, n in casos:
             out = saida / f"{ty}-{n}-s{seed}-{lado}.csv"
             if out.exists(): out.unlink()
             cmd = ["java", "-cp", cp(raiz), "jabs.example.ByzantineSweep", f"--type={ty}", f"--validators={n}", "--max-byz=3",
-                   "--trials=1", "--duration=30", f"--seed={seed}", f"--out={out}"]
+                   "--trials=1", "--duration=30", f"--seed={seed}", "--max-pdv-pct=0.5", f"--out={out}"]
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, cwd=str(raiz))
             res[lado] = (r.returncode, out.read_bytes() if out.exists() else None, (r.stdout + r.stderr)[-160:].replace("\n", " "))
         b, a = res["base"], res["atual"]
