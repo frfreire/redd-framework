@@ -1,6 +1,6 @@
 # ADR-0010: Parâmetros de instrumento do estudo (todos a definir com o humano)
 
-- **Estado:** Proposto
+- **Estado:** Aceito (22/11/2026, decisão do humano: **método aceito; valores numéricos no pré-registro**, que os calcula por regra a partir do piloto; ver `.experimento/entrada-decisoes-2026-11-22.yaml` e `docs/plano-execucao-e1e2.md`). Antes: Proposto.
 - **Data:** 2026-10-29
 - **Decisores:** humano (e coautores, se o ADR-0000 de `.experimento/` for aceito). Nenhum agente aceita este ADR.
 - **Trava:** a bateria principal em qualquer dos dois desenhos (PROTOCOLO de 28/10 ou ADR-0000 de 29/10); a pré-condição P8 (pré-registro congelado); as tarefas do loop 2 que dependem de valor numérico (gerador de carga, modelo de ataque, política de liderança do pBFT, tamanho de voto e de QC). Não trava as tarefas que valem nos dois desenhos (ver "Consequências").
