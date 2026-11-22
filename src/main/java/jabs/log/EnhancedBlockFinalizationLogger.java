@@ -121,11 +121,89 @@ public class EnhancedBlockFinalizationLogger extends AbstractCSVLogger {
             base = base.concat("      Seed=").concat(Long.toString(scenario.getSeed()))
                     .concat("; SimulatorVersion=").concat(LinkLoadRecorder.SIMULATOR_VERSION);
         }
+        if (cnodeColumns()) {
+            // String.concat (nao '+'); so com o registro ligado, que ja exige hashCode fixo
+            base = base.concat("      CnodeSentMax_B=max over nodes of bytes SENT in packets whose message names this block")
+                    .concat(" (RM-02), taken at the first finalization of the height like Cb; CnodeSentMaxNodeID=argmax (ties: lowest")
+                    .concat(" NodeID); -1=not measured (protocol without block attribution; only PBFT, HotStuff and Tendermint have it)");
+        }
         return base;
     }
 
     private Boolean selfDeliveryColumn;
     private Boolean selfDeliveryConsensusColumn;
+    private Boolean cnodeColumns;
+    private Boolean cnodeSupported;
+
+    /**
+     * ADR-0012 RM-02: as colunas {@code CnodeSentMax_B} e {@code CnodeSentMaxNodeID} existem SO quando o registro de carga do
+     * enlace esta anexado ao cenario (desligado = saida identica a de antes, RM-08). Decidida uma vez (initialLog roda apos
+     * createNetwork e apos AddNewLogger do registro).
+     */
+    private boolean cnodeColumns() {
+        if (cnodeColumns == null) {
+            cnodeColumns = this.scenario != null && this.scenario.hasLinkLoadRecorder();
+        }
+        return cnodeColumns;
+    }
+
+    /** A atribuicao de bytes enviados a bloco existe para o consenso destes nos (PBFT, HotStuff, Tendermint)? */
+    private boolean cnodeSupported() {
+        if (cnodeSupported == null) {
+            boolean on = false;
+            for (Object o : this.scenario.getNetwork().getAllNodes()) {
+                on = jabs.network.node.SentAttribution.supports((Node) o);
+                break; // todos os nos de um cenario rodam o mesmo consenso
+            }
+            cnodeSupported = on;
+        }
+        return cnodeSupported;
+    }
+
+    /**
+     * C_no(b) = max entre os nos dos bytes ENVIADOS em pacotes cuja mensagem nomeia o bloco desta altura, no instante da primeira
+     * finalizacao (o mesmo corte do C_B). Empate: menor NodeID. Protocolo sem atribuicao: {@code -1, -1} (nao medido, nunca 0).
+     */
+    private String[] cnodeValues(int height) {
+        if (!cnodeSupported()) {
+            return new String[] {"-1", "-1"};
+        }
+        java.util.List<?> nodes = this.scenario.getNetwork().getAllNodes();
+        int[] ids = new int[nodes.size()];
+        long[] values = new long[nodes.size()];
+        for (int i = 0; i < ids.length; i++) {
+            Node n = (Node) nodes.get(i);
+            jabs.network.node.LinkLoadCounters counters = n.getNodeNetworkInterface().getLoadCounters();
+            if (counters == null) {
+                throw new IllegalStateException("registro de carga anexado, mas o no " + n.nodeID + " nao tem contadores");
+            }
+            ids[i] = n.nodeID;
+            values[i] = counters.getNamedSentForHeight(height);
+        }
+        long[] argmax = maxComMenorId(ids, values);
+        return new String[] {Long.toString(argmax[0]), Long.toString(argmax[1])};
+    }
+
+    /**
+     * Maximo de {@code values} e o {@code NodeID} de quem o tem; em empate, o MENOR NodeID, qualquer que seja a ordem dos nos
+     * (ADR-0012 RM-02). Pura: arrays e comparacoes, sem colecao nem hash.
+     *
+     * @return {@code {maximo, nodeId}}
+     */
+    static long[] maxComMenorId(int[] ids, long[] values) {
+        if (ids.length != values.length || ids.length == 0) {
+            throw new IllegalArgumentException("ids e values devem ter o mesmo tamanho > 0");
+        }
+        long best = -1;
+        int bestId = -1;
+        for (int i = 0; i < ids.length; i++) {
+            if (values[i] > best || (values[i] == best && ids[i] < bestId)) {
+                best = values[i];
+                bestId = ids[i];
+            }
+        }
+        return new long[] {best, bestId};
+    }
 
     /** Rodada 4 do D2: coluna so-consenso da autoentrega existe so no PBFT (aditiva, depois de Cb_autoentrega_B). */
     private boolean selfDeliveryConsensusColumn() {
@@ -541,6 +619,11 @@ public class EnhancedBlockFinalizationLogger extends AbstractCSVLogger {
                 cols[cols.length - 1] = "Cb_autoentrega_consenso_B";
             }
         }
+        if (cnodeColumns()) { // ADR-0012 RM-02: aditivas, no FIM (depois das de autoentrega, se houver)
+            cols = java.util.Arrays.copyOf(cols, cols.length + 2);
+            cols[cols.length - 2] = "CnodeSentMax_B";
+            cols[cols.length - 1] = "CnodeSentMaxNodeID";
+        }
         return cols;
     }
 
@@ -582,6 +665,12 @@ public class EnhancedBlockFinalizationLogger extends AbstractCSVLogger {
                     row = java.util.Arrays.copyOf(row, row.length + 1);
                     row[row.length - 1] = Long.toString(finalizationEvent.getSelfDeliveryConsensusTraffic());
                 }
+            }
+            if (cnodeColumns()) {
+                String[] cn = cnodeValues(block.getHeight());
+                row = java.util.Arrays.copyOf(row, row.length + 2);
+                row[row.length - 2] = cn[0];
+                row[row.length - 1] = cn[1];
             }
             return row;
         }

@@ -18,6 +18,10 @@ public class PacketSendingProcess extends AbstractPacketProcessor {
         LinkLoadCounters counters = node.getNodeNetworkInterface().getLoadCounters();
         if (counters != null) {
             counters.packetSent(packet.getSize(), queueEmptied, simulator.getSimulationTime());
+            // RM-02: a quem pertencem os bytes (bloco nomeado pela mensagem, ou nao atribuido) e se o destino e o proprio no.
+            // Comparacao por referencia (nenhum hashCode/equals de Node).
+            counters.attributeSent(packet.getSize(), packet.getTo() == packet.getFrom(),
+                    jabs.network.node.SentAttribution.namedHeight(packet.getMessage()));
         }
     }
 
