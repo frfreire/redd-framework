@@ -133,8 +133,9 @@ class ByzantineSweepAutoentregaCsvTest {
      */
     @Test
     void coluna_trialsPdvAcimaDoLimiar_so_conta_pdv_acima_do_limiar_fim_a_fim() throws IOException {
-        for (String[] caso : new String[][] {{"1e9", "0"}, {"-1", "1"}}) {
-            Path out = tmp.resolve("lim" + caso[1]).resolve("s.csv");
+        // {"0","0"}: Pdv == limiar nao conta (> estrito) e prova que a coluna le o Pdv (blocos > 0 mas Pdv = 0)
+        for (String[] caso : new String[][] {{"1e9", "0"}, {"0", "0"}, {"-1", "1"}}) {
+            Path out = tmp.resolve("lim" + caso[0]).resolve("s.csv");
             ByzantineSweep.run(new String[] {"--type=VOTING", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=ROTATING",
                     "--validators=10", "--max-byz=1", "--trials=1", "--duration=40", "--attack=EQUIVOCATION", "--seed=1",
                     "--max-pdv-pct=" + caso[0], "--out=" + out});
@@ -145,6 +146,29 @@ class ByzantineSweepAutoentregaCsvTest {
             assertEquals(3, dados.size(), "cabecalho + f=0 + f=1");
             for (int k = 1; k < dados.size(); k++) {
                 assertEquals(caso[1], dados.get(k).split(",")[i], "limiar " + caso[0] + ", linha " + dados.get(k));
+            }
+        }
+    }
+
+    /**
+     * Mesmo contrato com ZERO blocos finalizados (POW, 1 s): a regra antiga "zero blocos = inseguro" NAO vale; a coluna so
+     * olha o Pdv. Mata "conta so trials com blocos" e "zero blocos conta como acima do limiar".
+     */
+    @Test
+    void coluna_trialsPdvAcimaDoLimiar_ignora_zero_blocos_fim_a_fim() throws IOException {
+        for (String[] caso : new String[][] {{"1e9", "0"}, {"-1", "1"}}) {
+            Path out = tmp.resolve("zero" + caso[1]).resolve("s.csv");
+            ByzantineSweep.run(new String[] {"--type=POW", "--validators=10", "--max-byz=1", "--trials=1", "--duration=1",
+                    "--attack=EQUIVOCATION", "--seed=1", "--max-pdv-pct=" + caso[0], "--out=" + out});
+            List<String> dados = Files.readAllLines(out).stream().filter(l -> !l.startsWith("#")).toList();
+            List<String> cab = List.of(dados.get(0).split(","));
+            int iBlocos = cab.indexOf("avgBlockCount");
+            int iCol = cab.indexOf("trialsPdvAcimaDoLimiar");
+            assertTrue(iCol > 0 && iBlocos > 0, "colunas presentes: " + cab);
+            for (int k = 1; k < dados.size(); k++) {
+                String[] linha = dados.get(k).split(",");
+                assertEquals(0.0, Double.parseDouble(linha[iBlocos]), 0.0, "o caso precisa ter ZERO blocos: " + dados.get(k));
+                assertEquals(caso[1], linha[iCol], "limiar " + caso[0] + ", linha " + dados.get(k));
             }
         }
     }
