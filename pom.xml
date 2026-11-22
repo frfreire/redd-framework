@@ -82,6 +82,7 @@
           <excludes>
             <exclude>**/LinkLoadRecorderTest.java</exclude>
             <exclude>**/GarantiaHashCodeTest.java</exclude>
+            <exclude>**/CnodeRegistroTest.java</exclude>
           </excludes>
         </configuration>
         <executions>
@@ -97,6 +98,7 @@
               <includes>
                 <include>**/LinkLoadRecorderTest.java</include>
                 <include>**/GarantiaHashCodeTest.java</include>
+                <include>**/CnodeRegistroTest.java</include>
               </includes>
             </configuration>
           </execution>
