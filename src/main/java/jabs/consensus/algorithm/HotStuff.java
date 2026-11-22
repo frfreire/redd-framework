@@ -687,6 +687,13 @@ public class HotStuff<B extends SingleParentBlock<B>, T extends Tx<T>> extends A
             throw new IllegalStateException("HotStuff so propoe blocos em HotStuffNode");
         }
         HotStuffNode creator = (HotStuffNode) (Object) requireNode();
+        jabs.demand.DemandSource<?> src = requireNode().getSimulator().getDemandSource();
+        if (src != null) { // ADR-0013: ate L (= lote do config) da fila; tamanho = soma; pode ser vazio
+            @SuppressWarnings("unchecked")
+            java.util.Set<jabs.ledgerdata.hotstuff.HotStuffTx> txs =
+                    (java.util.Set<jabs.ledgerdata.hotstuff.HotStuffTx>) src.take(config.getBatchSize());
+            return BlockFactory.sampleHotStuffBlockFromQueue(requireNode().getSimulator(), creator, parent, txs);
+        }
         return BlockFactory.sampleHotStuffBlockWithTx(requireNode().getSimulator(), creator, parent, config,
                 config.getTxSizeBytes(), config.getBatchSize());
     }

@@ -97,6 +97,7 @@ public class MVPComparison {
         int trials = Integer.parseInt(requiredRunFlag(cli, "trials"));
         double defaultDuration = Double.parseDouble(cli.getOrDefault("duration", "600"));
         long baseSeed = Long.parseLong(requiredRunFlag(cli, "seed"));
+        demand = jabs.demand.DemandFlags.parse(cli, protocolList.stream().map(MVPComparison::normalizeProtocol).collect(java.util.stream.Collectors.toList()));
         uniformBandwidthBps = parseNodeBandwidthBps(cli); // ADR-0015 Q17-A: opcional; ausente = banda de cada protocolo (sempre reatribuido)
         String outputRoot = cli.getOrDefault("output", "output/mvp-validation");
         String csvOut = cli.getOrDefault("csv-out", outputRoot + "/mvp-results.csv");
@@ -106,6 +107,14 @@ public class MVPComparison {
         // Parse per-protocol durations: EARTH:600,MCO2:300,TREE:450
         java.util.Map<String, Double> protocolDurations = parseProtocolDurations(
             cli.getOrDefault("durations", ""), protocolList, defaultDuration);
+        if (demand != null) {
+            for (String protocol : protocolList) {
+                if (!(demand.getT0() < protocolDurations.get(protocol))) {
+                    throw new IllegalArgumentException("--demand-t0=" + demand.getT0() + " nao esta dentro da corrida de "
+                            + protocol + " (duration " + protocolDurations.get(protocol) + " s): janela vazia");
+                }
+            }
+        }
         if (loadRecordOn) {
             for (String protocol : protocolList) {
                 if (!(loadRecordT0 < protocolDurations.get(protocol))) {
@@ -254,7 +263,8 @@ public class MVPComparison {
             "hs-view-timeout", "hs-max-future-view-horizon", "hs-batch-size", "hs-tx-size",
             "hs-individual-signature-size", "hs-aggregated-signature-size", "hs-aggregated-share-size",
             "hs-message-overhead", "hs-signature-mode", "hs-leader-policy", "hs-voter-encoding",
-            "attack", "byzantine-count", "allow-fixture-mismatch", "allow-beyond-bft-threshold"};
+            "attack", "byzantine-count", "allow-fixture-mismatch", "allow-beyond-bft-threshold",
+            "demand-regime", "demand-rate-tps", "demand-batch-max", "demand-tx-bytes", "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t"};
 
     /** ADR-0012: registro de carga do enlace ligado? Primitivos: o caminho desligado nao carrega classe nova. */
     private static boolean loadRecordOn = false;
@@ -452,6 +462,8 @@ public class MVPComparison {
 
     /** Banda por no uniforme (bits/s) desta execucao, ou {@code null}; lida em {@code main} e aplicada a cada cenario (ADR-0015 Q17-A). */
     private static Long uniformBandwidthBps = null;
+    /** ADR-0013: demanda (gerador + fila). {@code null} = sem demanda (blocos como sempre). */
+    private static jabs.demand.DemandFlags demand = null;
 
     /**
      * {@code --node-bandwidth-mbps=<Mbps>} (OPCIONAL, ADR-0015 Q17-A): banda por no UNIFORME (subida e descida) para todos os nos
@@ -1519,6 +1531,9 @@ public class MVPComparison {
         scenario.setPbftMessageOverheadBytes(requirePbftMessageOverhead());
         scenario.addMetricsLogger(outputPath);
         attachLoadRecorder(scenario, "PBFT", seed, outputPath);
+        if (demand != null) {
+            demand.attach(scenario, "PBFT", seed, 0, 0, outputPath);
+        }
         System.out.println("Running PBFT scenario (" + numNodes + " validators, seed=" + seed + ") ...");
         scenario.setUniformBandwidthBps(uniformBandwidthBps);
         scenario.run();
@@ -1544,6 +1559,9 @@ public class MVPComparison {
                         + " f=" + byzantine.getByzantineCount(), seed, numNodes, duration, config, byzantine);
         scenario.addMetricsLogger(outputPath);
         attachLoadRecorder(scenario, "TENDERMINT", seed, outputPath);
+        if (demand != null) {
+            demand.attach(scenario, "TENDERMINT", seed, config.getTxSizeBytes(), config.getBatchSize(), outputPath);
+        }
         System.out.println("Running Tendermint scenario (" + numNodes + " validators, seed=" + seed + ") ...");
         scenario.setUniformBandwidthBps(uniformBandwidthBps);
         scenario.run();
@@ -1576,6 +1594,9 @@ public class MVPComparison {
                         java.util.Set.of(), byzantine);
         scenario.addMetricsLogger(outputPath);
         attachLoadRecorder(scenario, "HOTSTUFF", seed, outputPath);
+        if (demand != null) {
+            demand.attach(scenario, "HOTSTUFF", seed, config.getTxSizeBytes(), config.getBatchSize(), outputPath);
+        }
         System.out.println("Running HotStuff scenario (" + numNodes + " validators, seed=" + seed + ") ...");
         scenario.setUniformBandwidthBps(uniformBandwidthBps);
         scenario.run();

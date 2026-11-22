@@ -243,4 +243,36 @@ public final class BlockFactory {
                                        creator, parent, uncles, txs, 
                                        (long)ETHEREUM_MIN_DIFFICULTY, weight);
     }
+
+    private static int sumOfSizes(java.util.Collection<? extends Tx<?>> txs) {
+        long size = 0;
+        for (Tx<?> tx : txs) {
+            size += tx.getSize();
+        }
+        if (size > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("tamanho do bloco excede int: " + size);
+        }
+        return (int) size;
+    }
+
+    /** Bloco PBFT das transacoes tiradas da fila (ADR-0013 d.4): tamanho = soma dos tamanhos; nao consome aleatoriedade. */
+    public static PBFTBlockWithTx samplePBFTBlockFromQueue(Simulator simulator, PBFTNode creator, PBFTBlock parent,
+                                                           Set<PBFTTx> txs) {
+        return new PBFTBlockWithTx(sumOfSizes(txs), parent.getHeight() + 1, simulator.getSimulationTime(), creator,
+                parent, txs);
+    }
+
+    /** Idem para HotStuff. */
+    public static HotStuffBlockWithTx sampleHotStuffBlockFromQueue(Simulator simulator, HotStuffNode creator,
+                                                                   HotStuffBlock parent, Set<HotStuffTx> txs) {
+        return new HotStuffBlockWithTx(sumOfSizes(txs), parent.getHeight() + 1, simulator.getSimulationTime(), creator,
+                parent, txs);
+    }
+
+    /** Idem para Tendermint. */
+    public static TendermintBlockWithTx sampleTendermintBlockFromQueue(Simulator simulator, TendermintNode creator,
+                                                                       TendermintBlock parent, Set<TendermintTx> txs) {
+        return new TendermintBlockWithTx(sumOfSizes(txs), parent.getHeight() + 1, simulator.getSimulationTime(),
+                creator, parent, txs);
+    }
 }

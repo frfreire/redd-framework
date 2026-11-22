@@ -203,8 +203,16 @@ public class Tendermint<B extends SingleParentBlock<B>, T extends Tx<T>> extends
             }
         }
         TendermintNode node = requireTendermintNode();
-        TendermintBlock block = BlockFactory.sampleTendermintBlockWithTx(
-                node.getSimulator(), node, parent, config);
+        TendermintBlock block;
+        jabs.demand.DemandSource<?> src = node.getSimulator().getDemandSource();
+        if (src != null) { // ADR-0013: ate L (= lote do config) da fila; tamanho = soma; pode ser vazio
+            @SuppressWarnings("unchecked")
+            java.util.Set<jabs.ledgerdata.tendermint.TendermintTx> txs =
+                    (java.util.Set<jabs.ledgerdata.tendermint.TendermintTx>) src.take(config.getBatchSize());
+            block = BlockFactory.sampleTendermintBlockFromQueue(node.getSimulator(), node, parent, txs);
+        } else {
+            block = BlockFactory.sampleTendermintBlockWithTx(node.getSimulator(), node, parent, config);
+        }
         admit(castBlock(block));
         return block;
     }
@@ -356,8 +364,12 @@ public class Tendermint<B extends SingleParentBlock<B>, T extends Tx<T>> extends
             throw new IllegalStateException("EQUIVOCATION (no " + requireNode().nodeID
                     + "): bloco real sem pai (genesis?) na altura " + height + "; nao ha como fabricar o conflito");
         }
-        TendermintBlock alternative = BlockFactory.sampleTendermintBlockWithTx(
-                requireNode().getSimulator(), requireTendermintNode(), parent, config);
+        TendermintBlock alternative = requireNode().getSimulator().getDemandSource() == null
+                ? BlockFactory.sampleTendermintBlockWithTx(requireNode().getSimulator(), requireTendermintNode(), parent, config)
+                // com demanda: MESMO tamanho do real e sem transacoes (nao drena a fila)
+                : new jabs.ledgerdata.tendermint.TendermintBlockWithTx(real.getSize(), parent.getHeight() + 1,
+                        requireNode().getSimulator().getSimulationTime(), requireTendermintNode(), parent,
+                        new java.util.HashSet<>());
         if (alternative == real || alternative.getHeight() != real.getHeight()) {
             throw new IllegalStateException("EQUIVOCATION: bloco alternativo nao e distinto do real na mesma altura");
         }
