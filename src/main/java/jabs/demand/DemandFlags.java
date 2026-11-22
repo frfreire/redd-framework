@@ -16,7 +16,7 @@ import java.util.Map;
  */
 public final class DemandFlags {
     public static final String[] FLAGS = {"demand-regime", "demand-rate-tps", "demand-batch-max", "demand-tx-bytes",
-            "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t"};
+            "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t", "demand-tx-gas"};
 
     private final boolean mmpp;
     private final double rate;
@@ -27,9 +27,11 @@ public final class DemandFlags {
     private final double periodS;
     private final double t0;
     private final double satT;
+    private final long txGas;
 
     private DemandFlags(boolean mmpp, double rate, int batchMax, int txBytes, double eta, double windowS, double periodS,
-                        double t0, double satT) {
+                        double t0, double satT, long txGas) {
+        this.txGas = txGas;
         this.t0 = t0;
         this.satT = satT;
         this.mmpp = mmpp;
@@ -55,14 +57,23 @@ public final class DemandFlags {
             throw new IllegalArgumentException("--demand-regime deve ser poisson ou mmpp2: '" + regime + "'");
         }
         for (String p : protocols) {
-            if (!p.equals("PBFT") && !p.equals("HOTSTUFF") && !p.equals("TENDERMINT")) {
-                throw new IllegalArgumentException("--demand-regime ainda nao suporta o protocolo " + p
-                        + " (so PBFT, HOTSTUFF e TENDERMINT)");
+            if (!p.equals("PBFT") && !p.equals("HOTSTUFF") && !p.equals("TENDERMINT") && !p.equals("MCO2")
+                    && !p.equals("AMBIFY")) {
+                throw new IllegalArgumentException("--demand-regime nao suporta o protocolo " + p
+                        + " (so PBFT, HOTSTUFF, TENDERMINT, MCO2 = Casper FFG e AMBIFY = Parlia)");
             }
         }
         boolean mmpp = regime.equals("mmpp2");
         double rate = dbl(cli, "demand-rate-tps");
-        boolean pbft = protocols.contains("PBFT");
+        boolean eth = protocols.contains("MCO2") || protocols.contains("AMBIFY");
+        boolean pbft = protocols.contains("PBFT") || eth; // lote e s_tx vem das flags (nao ha config proprio)
+        long gas = eth ? lng(cli, "demand-tx-gas") : -1; // gas constante por tx (Q35), sem padrao
+        if (!eth && cli.containsKey("demand-tx-gas")) {
+            throw new IllegalArgumentException("--demand-tx-gas so vale com MCO2 ou AMBIFY");
+        }
+        if (eth && gas < 1) {
+            throw new IllegalArgumentException("--demand-tx-gas deve ser >= 1: " + gas);
+        }
         // HS/TM usam o lote e o tx-size do proprio config: a flag so e obrigatoria com PBFT e, se dada, tem de coincidir
         int batch = (pbft || cli.containsKey("demand-batch-max")) ? Math.toIntExact(lng(cli, "demand-batch-max")) : -1;
         int txBytes = (pbft || cli.containsKey("demand-tx-bytes")) ? Math.toIntExact(lng(cli, "demand-tx-bytes")) : -1;
@@ -87,7 +98,7 @@ public final class DemandFlags {
         if (!(t0 >= 0) || Double.isInfinite(t0) || !(satT > 0) || Double.isInfinite(satT)) {
             throw new IllegalArgumentException("--demand-t0 >= 0 e --demand-sat-t > 0 (finitos)");
         }
-        return new DemandFlags(mmpp, rate, batch, txBytes, eta, w, per, t0, satT);
+        return new DemandFlags(mmpp, rate, batch, txBytes, eta, w, per, t0, satT, gas);
     }
 
     /**
@@ -116,6 +127,10 @@ public final class DemandFlags {
         switch (protocol) {
             case "PBFT":
                 src = build(sim, x -> new PBFTTx(txBytes, 32), batchMax, s);
+                break;
+            case "MCO2":
+            case "AMBIFY":
+                src = build(sim, x -> new jabs.ledgerdata.ethereum.EthereumTx(txBytes, txGas), batchMax, s);
                 break;
             case "HOTSTUFF":
                 coincide(protocol, cfgTxBytes, cfgBatchMax);

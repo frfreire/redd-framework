@@ -190,18 +190,28 @@ class DemandSourceTest {
         final List<int[]> linhas = new ArrayList<>(); // {size, nTx, somaTx}
         final List<Double> latencias = new ArrayList<>(); // finalizacao - chegada, por tx
         jabs.scenario.AbstractScenario sc;
+        final List<Long> gasPorTx = new ArrayList<>();
+        boolean todasComChegada = true;
+        int geracoesAntigas = 0; // eventos do gerador antigo de tx (devem ser 0 com demanda)
 
         @Override public void initialLog() { }
 
         @Override
         @SuppressWarnings({"rawtypes", "unchecked"})
         public void logBeforeEachEvent(Event e) {
+            if (e instanceof jabs.simulator.event.TxGenerationProcessRandomNetworkNode) {
+                geracoesAntigas++;
+            }
             if (e instanceof BlockFinalizationEvent f && f.getBlock() instanceof BlockWithTx bw && vistos.add(f.getBlock())) {
                 int soma = 0;
                 Set<Tx> txs = bw.getTxs();
                 for (Tx t : txs) {
                     soma += t.getSize();
                     latencias.add(sc.getSimulator().getSimulationTime() - t.getArrivalTime());
+                    todasComChegada &= !Double.isNaN(t.getArrivalTime());
+                    if (t instanceof jabs.ledgerdata.ethereum.EthereumTx) {
+                        gasPorTx.add(((jabs.ledgerdata.ethereum.EthereumTx) t).getGas());
+                    }
                 }
                 linhas.add(new int[] {f.getBlock().getSize(), txs.size(), soma});
             }
@@ -734,6 +744,66 @@ class DemandSourceTest {
             q.add(new double[] {i < 8 ? 60.0 : 90.0, i < 8 ? 5.0 : 9.0});
         }
         assertEquals("NOT_MEASURED", DemandRecorder.classify(q, 0, 100, 3.0, new double[2]));
+    }
+
+    // ------------------------------------------------------------------ S1b: Casper (MCO2) e Parlia (AMBIFY)
+
+    private static DemandFlags flagsEth(String proto, double rate, int batch, long gas) {
+        java.util.Map<String, String> m = new java.util.HashMap<>(Map.of("demand-regime", "poisson",
+                "demand-rate-tps", String.valueOf(rate), "demand-batch-max", String.valueOf(batch),
+                "demand-tx-bytes", "512", "demand-t0", "5", "demand-sat-t", "3", "demand-tx-gas", String.valueOf(gas)));
+        return DemandFlags.parse(m, List.of(proto));
+    }
+
+    @Test
+    void flagsDeGasSoParaCasperEParlia() {
+        java.util.Map<String, String> base = new java.util.HashMap<>(Map.of("demand-regime", "poisson", "demand-rate-tps", "10",
+                "demand-batch-max", "20", "demand-tx-bytes", "512", "demand-t0", "5", "demand-sat-t", "3"));
+        assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(base, List.of("MCO2")), "gas obrigatorio sem padrao");
+        assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(base, List.of("AMBIFY")));
+        java.util.Map<String, String> comGas = new java.util.HashMap<>(base);
+        comGas.put("demand-tx-gas", "21000");
+        assertTrue(DemandFlags.parse(comGas, List.of("MCO2")) != null);
+        assertTrue(DemandFlags.parse(comGas, List.of("AMBIFY")) != null);
+        assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(comGas, List.of("PBFT")), "gas so vale em MCO2/AMBIFY");
+        comGas.put("demand-tx-gas", "0");
+        assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(comGas, List.of("MCO2")));
+        assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(base, List.of("TREE")), "TREE/outros nao suportados");
+    }
+
+    private static void confereEth(Blocos b, int lMax, long gas) {
+        assertTrue(b.linhas.size() >= 2, "finalizou blocos: " + b.linhas.size());
+        boolean algumaTx = false;
+        for (int[] l : b.linhas) {
+            assertTrue(l[1] <= lMax, "no maximo L tx por bloco: " + l[1]);
+            assertTrue(l[2] == l[1] * S_TX, "soma dos tamanhos das tx = nTx * s_tx");
+            algumaTx |= l[1] > 0;
+        }
+        assertTrue(algumaTx, "a demanda chegou aos blocos");
+        assertTrue(b.todasComChegada, "toda tx de bloco veio da demanda (gerador antigo desligado)");
+        assertEquals(0, b.geracoesAntigas, "o gerador antigo de tx nao roda com demanda");
+        assertTrue(b.gasPorTx.stream().allMatch(g -> g == gas), "gas constante por tx");
+    }
+
+    @Test
+    void casperBlocoVemDaFilaEOGeradorAntigoNaoRoda() {
+        jabs.scenario.CasperEthereumNetworkScenario sc = new jabs.scenario.CasperEthereumNetworkScenario("d-casper", 3L, 800.0, 12.0, 4, 6, 20);
+        Blocos b = roda(sc, "MCO2", flagsEth("MCO2", 3.0, 25, 21000L), 0, 0);
+        confereEth(b, 25, 21000L);
+    }
+
+    @Test
+    void parliaBlocoVemDaFilaEOGeradorAntigoNaoRoda() {
+        jabs.scenario.ParliaBSCNetworkScenario sc = new jabs.scenario.ParliaBSCNetworkScenario("d-parlia", 1L, 90.0, 3.0, 3, 21, 4, 8);
+        Blocos b = roda(sc, "AMBIFY", flagsEth("AMBIFY", 5.0, 25, 21000L), 0, 0);
+        confereEth(b, 25, 21000L);
+    }
+
+    @Test
+    void loteQueEstouraOGasDoBlocoFalhaAlto() {
+        jabs.scenario.ParliaBSCNetworkScenario sc = new jabs.scenario.ParliaBSCNetworkScenario("d-parlia-gas", 1L, 90.0, 3.0, 3, 21, 4, 8);
+        // L=1000 tx x 21000 gas = 21M > 12,5M do bloco; a taxa enche a fila e o lote nao cabe
+        assertThrows(Exception.class, () -> roda(sc, "AMBIFY", flagsEth("AMBIFY", 2000.0, 1000, 21000L), 0, 0));
     }
 
     /** Pela linha de comando: grava o -demanda.csv; t0 fora da corrida falha antes de rodar; demanda em POS falha alto. */
