@@ -16,7 +16,7 @@ import java.util.Map;
  */
 public final class DemandFlags {
     public static final String[] FLAGS = {"demand-regime", "demand-rate-tps", "demand-batch-max", "demand-tx-bytes",
-            "demand-mmpp-eta", "demand-window-s", "demand-period-s"};
+            "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t"};
 
     private final boolean mmpp;
     private final double rate;
@@ -25,8 +25,13 @@ public final class DemandFlags {
     private final double eta;
     private final double windowS;
     private final double periodS;
+    private final double t0;
+    private final double satT;
 
-    private DemandFlags(boolean mmpp, double rate, int batchMax, int txBytes, double eta, double windowS, double periodS) {
+    private DemandFlags(boolean mmpp, double rate, int batchMax, int txBytes, double eta, double windowS, double periodS,
+                        double t0, double satT) {
+        this.t0 = t0;
+        this.satT = satT;
         this.mmpp = mmpp;
         this.rate = rate;
         this.batchMax = batchMax;
@@ -75,7 +80,12 @@ public final class DemandFlags {
         if (!(rate > 0) || Double.isInfinite(rate) || batch < 1 || (protocols.contains("PBFT") && txBytes < 1)) {
             throw new IllegalArgumentException("--demand-rate-tps > 0, --demand-batch-max >= 1 e --demand-tx-bytes >= 1");
         }
-        return new DemandFlags(mmpp, rate, batch, txBytes, eta, w, per);
+        double t0 = dbl(cli, "demand-t0");
+        double satT = dbl(cli, "demand-sat-t");
+        if (!(t0 >= 0) || Double.isInfinite(t0) || !(satT > 0) || Double.isInfinite(satT)) {
+            throw new IllegalArgumentException("--demand-t0 >= 0 e --demand-sat-t > 0 (finitos)");
+        }
+        return new DemandFlags(mmpp, rate, batch, txBytes, eta, w, per, t0, satT);
     }
 
     /**
@@ -86,7 +96,19 @@ public final class DemandFlags {
      * @param cfgTxBytes  tx-size do config (HS/TM); ignorado no PBFT (usa --demand-tx-bytes)
      * @param cfgBatchMax lote do config (HS/TM); ignorado no PBFT (usa --demand-batch-max)
      */
-    public void attach(Simulator sim, String protocol, long seed, int cfgTxBytes, int cfgBatchMax) {
+    public double getT0() {
+        return t0;
+    }
+
+    /** Liga a fonte E o registro de Theta/fila ({@code <prefix>-demanda.csv}) ao cenario. {@code outputPath}: o csv do protocolo. */
+    public void attach(jabs.scenario.AbstractScenario sc, String protocol, long seed, int cfgTxBytes, int cfgBatchMax,
+                       String outputPath) {
+        DemandSource<?> src = attach(sc.getSimulator(), protocol, seed, cfgTxBytes, cfgBatchMax);
+        String prefix = outputPath.endsWith(".csv") ? outputPath.substring(0, outputPath.length() - 4) : outputPath;
+        sc.AddNewLogger(new DemandRecorder(src, prefix, protocol, seed, t0, satT));
+    }
+
+    public DemandSource<?> attach(Simulator sim, String protocol, long seed, int cfgTxBytes, int cfgBatchMax) {
         long s = seed ^ 0x44454D414E44L;
         DemandSource<?> src;
         switch (protocol) {
@@ -103,6 +125,7 @@ public final class DemandFlags {
                 throw new IllegalArgumentException("demanda nao suporta " + protocol);
         }
         src.start();
+        return src;
     }
 
     private <T extends jabs.ledgerdata.Tx<T>> DemandSource<T> build(Simulator sim, java.util.function.IntFunction<T> f,

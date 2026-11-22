@@ -19,6 +19,7 @@ import jabs.simulator.event.Event;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -148,7 +149,7 @@ class DemandSourceTest {
         List<String> pbft = List.of("PBFT");
         assertNull(DemandFlags.parse(Map.of(), pbft), "nenhuma flag de demanda = sem demanda");
         Map<String, String> ok = Map.of("demand-regime", "poisson", "demand-rate-tps", "10", "demand-batch-max", "100",
-                "demand-tx-bytes", "512");
+                "demand-tx-bytes", "512", "demand-t0", "5", "demand-sat-t", "3");
         assertTrue(DemandFlags.parse(ok, pbft) != null);
         for (String falta : ok.keySet()) {
             if (falta.equals("demand-regime")) {
@@ -244,7 +245,7 @@ class DemandSourceTest {
     private static DemandFlags flags(String regime, double rate, int batch, int txBytes) {
         java.util.Map<String, String> m = new java.util.HashMap<>(Map.of("demand-regime", regime,
                 "demand-rate-tps", String.valueOf(rate), "demand-batch-max", String.valueOf(batch),
-                "demand-tx-bytes", String.valueOf(txBytes)));
+                "demand-tx-bytes", String.valueOf(txBytes), "demand-t0", "5", "demand-sat-t", "3"));
         if (regime.equals("mmpp2")) {
             m.put("demand-mmpp-eta", "0.5");
             m.put("demand-window-s", "2");
@@ -380,6 +381,122 @@ class DemandSourceTest {
             comTx += (n0 > 0 || n1 > 0) ? 1 : 0;
         }
         assertTrue(alturasComPar >= 1 && comTx >= 1, "houve equivocacao observada com tx: " + alturasComPar + "/" + comTx);
+    }
+
+    // ------------------------------------------------------------------ Theta e fila (S2)
+
+    private static java.util.Map<String, String> corrida(java.nio.file.Path dir, double rate, double tCrit) throws Exception {
+        PBFTLANScenario sc = new PBFTLANScenario("d-theta", 1L, 4, 40.0);
+        sc.setMaxFutureHorizon(1000L);
+        sc.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.STABLE);
+        sc.setPbftSignatureSizeBytes(64);
+        sc.setPbftMessageOverheadBytes(10);
+        java.util.Map<String, String> m = new java.util.HashMap<>(Map.of("demand-regime", "poisson",
+                "demand-rate-tps", String.valueOf(rate), "demand-batch-max", "20", "demand-tx-bytes", "512",
+                "demand-t0", "10", "demand-sat-t", String.valueOf(tCrit)));
+        DemandFlags.parse(m, List.of("PBFT")).attach(sc, "PBFT", 1L, 0, 0, dir.resolve("r.csv").toString());
+        sc.run();
+        List<String> l = Files.readAllLines(dir.resolve("r-demanda.csv"));
+        String[] h = l.get(1).split(",");
+        String[] v = l.get(2).split(",");
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        for (int i = 0; i < h.length; i++) {
+            out.put(h[i], v[i]);
+        }
+        return out;
+    }
+
+    @Test
+    void thetaSoSobSaturacao(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        java.util.Map<String, String> baixa = corrida(Files.createDirectories(tmp.resolve("a")), 5.0, 3.0);
+        assertEquals("NOT_SATURATED", baixa.get("ThetaStatus"));
+        assertEquals("-1.0", baixa.get("Theta_tx_per_s"), "nao saturada: Theta = -1 (nao medido), nunca o ConfRate");
+        assertEquals(5.0, Double.parseDouble(baixa.get("ConfRate_tx_per_s")), 1.0, "ConfRate ~ lambda abaixo da capacidade");
+        java.util.Map<String, String> alta = corrida(Files.createDirectories(tmp.resolve("b")), 3000.0, 3.0);
+        java.util.Map<String, String> maisAlta = corrida(Files.createDirectories(tmp.resolve("c")), 6000.0, 3.0);
+        assertEquals("SATURATED", alta.get("ThetaStatus"));
+        assertEquals("SATURATED", maisAlta.get("ThetaStatus"));
+        double th1 = Double.parseDouble(alta.get("Theta_tx_per_s"));
+        double th2 = Double.parseDouble(maisAlta.get("Theta_tx_per_s"));
+        assertTrue(th1 > 0 && th1 < 3000.0, "Theta abaixo da demanda: " + th1);
+        assertEquals(th1, th2, 0.05 * th1, "duplicar lambda nao muda Theta (VT-08)");
+        assertTrue(Double.parseDouble(alta.get("Q_slope_per_s")) > 0, "Q cresce");
+        assertEquals(Double.parseDouble(alta.get("ConfRate_tx_per_s")), th1, 0.0);
+        assertTrue(Long.parseLong(alta.get("NConf")) <= Long.parseLong(alta.get("Taken")), "confirmadas <= tiradas");
+    }
+
+    @Test
+    void flagsDeThetaSaoObrigatorias() {
+        java.util.Map<String, String> ok = new java.util.HashMap<>(Map.of("demand-regime", "poisson", "demand-rate-tps", "10",
+                "demand-batch-max", "100", "demand-tx-bytes", "512", "demand-t0", "5", "demand-sat-t", "3"));
+        assertTrue(DemandFlags.parse(ok, List.of("PBFT")) != null);
+        for (String f : new String[] {"demand-t0", "demand-sat-t"}) {
+            java.util.Map<String, String> m = new java.util.HashMap<>(ok);
+            m.remove(f);
+            assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(m, List.of("PBFT")), f);
+        }
+        ok.put("demand-sat-t", "0");
+        assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(ok, List.of("PBFT")));
+    }
+
+    private static List<double[]> serie(double t0, double t1, int n, java.util.function.DoubleUnaryOperator f) {
+        List<double[]> l = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            double t = t0 + (t1 - t0) * i / (n - 1);
+            l.add(new double[] {t, f.applyAsDouble(t)});
+        }
+        return l;
+    }
+
+    @Test
+    void criterioDeSaturacaoSobDadosControlados() {
+        double[] st = new double[2];
+        java.util.Random r = new java.util.Random(1);
+        // cresce com ruido: saturada, inclinacao ~ 2
+        assertEquals("SATURATED", DemandRecorder.classify(serie(0, 100, 60, t -> 2 * t + r.nextGaussian()), 0, 100, 3.0, st));
+        assertEquals(2.0, st[0], 0.1);
+        // plana com ruido: nao saturada
+        assertEquals("NOT_SATURATED", DemandRecorder.classify(serie(0, 100, 60, t -> 50 + r.nextGaussian()), 0, 100, 3.0, st));
+        // decresce forte: |t| enorme mas inclinacao negativa -> nao saturada
+        assertEquals("NOT_SATURATED", DemandRecorder.classify(serie(0, 100, 60, t -> 500 - 2 * t + r.nextGaussian()), 0, 100, 3.0, st));
+        // so a PRIMEIRA metade cresce (transiente); a segunda e plana -> nao saturada
+        assertEquals("NOT_SATURATED", DemandRecorder.classify(serie(0, 100, 60, t -> t < 50 ? 10 * t : 500 + r.nextGaussian()), 0, 100, 3.0, st));
+        // limiar: a mesma serie e saturada com tCritico baixo e nao saturada com tCritico acima do t medido
+        List<double[]> m = serie(0, 100, 60, t -> 0.05 * t + 3 * r.nextGaussian());
+        DemandRecorder.classify(m, 0, 100, 3.0, st);
+        double tm = st[1];
+        assertTrue(tm > 0 && Double.isFinite(tm));
+        assertEquals("SATURATED", DemandRecorder.classify(m, 0, 100, tm * 0.99, st));
+        assertEquals("NOT_SATURATED", DemandRecorder.classify(m, 0, 100, tm * 1.01, st));
+        // poucas amostras na segunda metade: nao medido (nunca um veredito)
+        assertEquals("NOT_MEASURED", DemandRecorder.classify(serie(50, 100, 4, t -> 10 * t), 0, 100, 3.0, st));
+        assertEquals("SATURATED", DemandRecorder.classify(serie(50, 100, 5, t -> 10 * t + r.nextGaussian()), 0, 100, 3.0, st));
+        // t constante (sem variacao de tempo): nao medido
+        assertEquals("NOT_MEASURED", DemandRecorder.classify(java.util.Collections.nCopies(10, new double[] {60, 5}), 0, 100, 3.0, st));
+    }
+
+    /** Pela linha de comando: grava o -demanda.csv; t0 fora da corrida falha antes de rodar; demanda em POS falha alto. */
+    @Test
+    void mainGravaODemandaCsvEValidaAJanela(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        java.util.function.Function<String[], String[]> base = extra -> {
+            List<String> a = new ArrayList<>(List.of("--validators=4", "--trials=1", "--duration=30", "--seed=1",
+                    "--pbft-max-future-horizon=1000", "--pbft-leader-policy=STABLE", "--pbft-signature-size=64",
+                    "--pbft-message-overhead=10", "--n-semantics=nodes", "--demand-regime=poisson", "--demand-rate-tps=50",
+                    "--demand-batch-max=20", "--demand-tx-bytes=512", "--demand-sat-t=3", "--output=" + tmp.resolve("o"),
+                    "--csv-out=" + tmp.resolve("o/r.csv")));
+            a.addAll(List.of(extra));
+            return a.toArray(new String[0]);
+        };
+        jabs.example.MVPComparison.main(base.apply(new String[] {"--protocols=PBFT", "--demand-t0=5"}));
+        try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(tmp.resolve("o"))) {
+            assertTrue(s.anyMatch(p -> p.getFileName().toString().endsWith("-demanda.csv")), "gravou o -demanda.csv");
+        }
+        assertThrows(IllegalArgumentException.class,
+                () -> jabs.example.MVPComparison.main(base.apply(new String[] {"--protocols=PBFT", "--demand-t0=30"})));
+        assertThrows(IllegalArgumentException.class,
+                () -> jabs.example.MVPComparison.main(base.apply(new String[] {"--protocols=PBFT", "--demand-t0=-1"})));
+        assertThrows(IllegalArgumentException.class,
+                () -> jabs.example.MVPComparison.main(base.apply(new String[] {"--protocols=POS", "--demand-t0=5"})));
     }
 
     /** Taxa baixa: blocos parciais e ate vazios; o ritmo e o do protocolo (ha blocos mesmo sem tx). */

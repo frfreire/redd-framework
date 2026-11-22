@@ -107,6 +107,14 @@ public class MVPComparison {
         // Parse per-protocol durations: EARTH:600,MCO2:300,TREE:450
         java.util.Map<String, Double> protocolDurations = parseProtocolDurations(
             cli.getOrDefault("durations", ""), protocolList, defaultDuration);
+        if (demand != null) {
+            for (String protocol : protocolList) {
+                if (!(demand.getT0() < protocolDurations.get(protocol))) {
+                    throw new IllegalArgumentException("--demand-t0=" + demand.getT0() + " nao esta dentro da corrida de "
+                            + protocol + " (duration " + protocolDurations.get(protocol) + " s): janela vazia");
+                }
+            }
+        }
         if (loadRecordOn) {
             for (String protocol : protocolList) {
                 if (!(loadRecordT0 < protocolDurations.get(protocol))) {
@@ -256,7 +264,7 @@ public class MVPComparison {
             "hs-individual-signature-size", "hs-aggregated-signature-size", "hs-aggregated-share-size",
             "hs-message-overhead", "hs-signature-mode", "hs-leader-policy", "hs-voter-encoding",
             "attack", "byzantine-count", "allow-fixture-mismatch", "allow-beyond-bft-threshold",
-            "demand-regime", "demand-rate-tps", "demand-batch-max", "demand-tx-bytes", "demand-mmpp-eta", "demand-window-s", "demand-period-s"};
+            "demand-regime", "demand-rate-tps", "demand-batch-max", "demand-tx-bytes", "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t"};
 
     /** ADR-0012: registro de carga do enlace ligado? Primitivos: o caminho desligado nao carrega classe nova. */
     private static boolean loadRecordOn = false;
@@ -1524,7 +1532,7 @@ public class MVPComparison {
         scenario.addMetricsLogger(outputPath);
         attachLoadRecorder(scenario, "PBFT", seed, outputPath);
         if (demand != null) {
-            demand.attach(scenario.getSimulator(), "PBFT", seed, 0, 0);
+            demand.attach(scenario, "PBFT", seed, 0, 0, outputPath);
         }
         System.out.println("Running PBFT scenario (" + numNodes + " validators, seed=" + seed + ") ...");
         scenario.setUniformBandwidthBps(uniformBandwidthBps);
@@ -1552,7 +1560,7 @@ public class MVPComparison {
         scenario.addMetricsLogger(outputPath);
         attachLoadRecorder(scenario, "TENDERMINT", seed, outputPath);
         if (demand != null) {
-            demand.attach(scenario.getSimulator(), "TENDERMINT", seed, config.getTxSizeBytes(), config.getBatchSize());
+            demand.attach(scenario, "TENDERMINT", seed, config.getTxSizeBytes(), config.getBatchSize(), outputPath);
         }
         System.out.println("Running Tendermint scenario (" + numNodes + " validators, seed=" + seed + ") ...");
         scenario.setUniformBandwidthBps(uniformBandwidthBps);
@@ -1587,7 +1595,7 @@ public class MVPComparison {
         scenario.addMetricsLogger(outputPath);
         attachLoadRecorder(scenario, "HOTSTUFF", seed, outputPath);
         if (demand != null) {
-            demand.attach(scenario.getSimulator(), "HOTSTUFF", seed, config.getTxSizeBytes(), config.getBatchSize());
+            demand.attach(scenario, "HOTSTUFF", seed, config.getTxSizeBytes(), config.getBatchSize(), outputPath);
         }
         System.out.println("Running HotStuff scenario (" + numNodes + " validators, seed=" + seed + ") ...");
         scenario.setUniformBandwidthBps(uniformBandwidthBps);
