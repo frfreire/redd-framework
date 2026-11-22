@@ -77,7 +77,7 @@ class PBFTPrimarioPorAlturaTest {
         committed.setAccessible(true);
         for (int n : new int[] {4, 7}) {
             PBFTLANScenario sc = new PBFTLANScenario("t6", 1L, n, 40.0);
-            sc.setMaxFutureHorizon(1000L); sc.setLeaderPolicy(jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy.ROTATING);
+            sc.setMaxFutureHorizon(1000L); sc.setLeaderPolicy(jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy.ROTATING); sc.setPbftSignatureSizeBytes(0); sc.setPbftMessageOverheadBytes(10);
             sc.run();
             TreeMap<Long, long[]> porAltura = new TreeMap<>();
             for (PBFTNode nd : sc.getNetwork().getAllNodes()) {
@@ -108,7 +108,7 @@ class PBFTPrimarioPorAlturaTest {
     void semPropostaPeriodicaDoGenesis() throws Exception {
         // Antes: a cada 5 s o agendador propunha outro filho do genesis (cadeia nova). Agora so ha UMA proposta inicial.
         PBFTLANScenario sc = new PBFTLANScenario("t6b", 1L, 4, 30.0);
-        sc.setMaxFutureHorizon(1000L); sc.setLeaderPolicy(jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy.ROTATING);
+        sc.setMaxFutureHorizon(1000L); sc.setLeaderPolicy(jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy.ROTATING); sc.setPbftSignatureSizeBytes(0); sc.setPbftMessageOverheadBytes(10);
         sc.run();
         List<Integer> alturasComMaisDeUmPrePrepare = new ArrayList<>();
         for (PBFTNode nd : sc.getNetwork().getAllNodes()) {

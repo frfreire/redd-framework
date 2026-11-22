@@ -15,10 +15,12 @@ public class PBFTNode extends PeerBlockchainNode<PBFTBlock, PBFTTx> {
             new PBFTBlock(0, 0, 0, null, null);
 
     public PBFTNode(Simulator simulator, Network network, int nodeID, long downloadBandwidth, long uploadBandwidth, int numAllParticipants,
-                    long maxFutureHorizon, jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy leaderPolicy) {
+                    long maxFutureHorizon, jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy leaderPolicy,
+                    int signatureSizeBytes, int messageOverheadBytes) {
         super(simulator, network, nodeID, downloadBandwidth, uploadBandwidth,
                 new PBFTP2P(),
-                new PBFT<>(new LocalBlockTree<>(PBFT_GENESIS_BLOCK), numAllParticipants, maxFutureHorizon, leaderPolicy)
+                new PBFT<>(new LocalBlockTree<>(PBFT_GENESIS_BLOCK), numAllParticipants, maxFutureHorizon, leaderPolicy,
+                        signatureSizeBytes, messageOverheadBytes)
         );
         this.consensusAlgorithm.setNode(this);
     }

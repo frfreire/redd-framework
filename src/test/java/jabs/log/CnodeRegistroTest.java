@@ -97,7 +97,7 @@ class CnodeRegistroTest {
     void pbftLiderEstavel_cnodeEOLiderEAParticaoFecha() throws Exception {
         PBFTLANScenario s = new PBFTLANScenario("cnode-estavel", 1L, 4, 20.0);
         s.setMaxFutureHorizon(1000L);
-        s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.STABLE);
+        s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.STABLE); s.setPbftSignatureSizeBytes(0); s.setPbftMessageOverheadBytes(10);
         Path t0 = tmp.resolve("pbft-estavel-t0.csv");
         roda(s, t0, "PBFT");
         List<String[]> tab = tabela(t0);
@@ -116,7 +116,7 @@ class CnodeRegistroTest {
     void pbftLiderRotativo_argmaxEOPrimarioDaAltura() throws Exception {
         PBFTLANScenario s = new PBFTLANScenario("cnode-rotativo", 1L, 4, 20.0);
         s.setMaxFutureHorizon(1000L);
-        s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.ROTATING);
+        s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.ROTATING); s.setPbftSignatureSizeBytes(0); s.setPbftMessageOverheadBytes(10);
         Path t0 = tmp.resolve("pbft-rotativo-t0.csv");
         roda(s, t0, "PBFT");
         List<String[]> tab = tabela(t0);
@@ -187,7 +187,7 @@ class CnodeRegistroTest {
     void semRegistro_aSaidaNaoGanhaColunas() throws Exception {
         PBFTLANScenario s = new PBFTLANScenario("sem-registro", 1L, 4, 10.0);
         s.setMaxFutureHorizon(1000L);
-        s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.STABLE);
+        s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.STABLE); s.setPbftSignatureSizeBytes(0); s.setPbftMessageOverheadBytes(10);
         Path t0 = tmp.resolve("sem-t0.csv");
         s.addMetricsLogger(t0.toString());
         s.run();
@@ -201,7 +201,7 @@ class CnodeRegistroTest {
     void pbft_arquivosDoRegistro_uBlocoUnattributedESelfSent() throws Exception {
         PBFTLANScenario s = new PBFTLANScenario("cnode-corrida", 1L, 4, 30.0);
         s.setMaxFutureHorizon(1000L);
-        s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.ROTATING);
+        s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.ROTATING); s.setPbftSignatureSizeBytes(0); s.setPbftMessageOverheadBytes(10);
         LinkLoadRecorder rec = roda(s, tmp.resolve("corrida-t0.csv"), "PBFT");
         LinkLoadRecorder.Result r = rec.getResult();
         assertTrue(r.uBlockMax > 0.0 && r.uBlockMax <= 1.0, "U_block_max = " + r.uBlockMax);
@@ -322,7 +322,7 @@ class CnodeRegistroTest {
         for (int i = 0; i < 2; i++) {
             PBFTLANScenario s = new PBFTLANScenario("janela-" + i, 1L, 4, 30.0);
             s.setMaxFutureHorizon(1000L);
-            s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.ROTATING);
+            s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.ROTATING); s.setPbftSignatureSizeBytes(0); s.setPbftMessageOverheadBytes(10);
             s.addMetricsLogger(tmp.resolve("janela-" + i + "-t0.csv").toString());
             LinkLoadRecorder rec = new LinkLoadRecorder(tmp.resolve("janela" + i).toString(), "PBFT", 1L, t0s[i]);
             s.AddNewLogger(rec);
@@ -434,7 +434,7 @@ class CnodeRegistroTest {
         for (double t0 : new double[] {0.0, 12.0}) {
             PBFTLANScenario s = new PBFTLANScenario("orac-u", 1L, 4, 30.0);
             s.setMaxFutureHorizon(1000L);
-            s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.ROTATING);
+            s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.ROTATING); s.setPbftSignatureSizeBytes(0); s.setPbftMessageOverheadBytes(10);
             s.addMetricsLogger(tmp.resolve("orac-u-" + t0 + "-t0.csv").toString());
             LinkLoadRecorder rec = new LinkLoadRecorder(tmp.resolve("orac-u-" + t0).toString(), "PBFT", 1L, t0);
             s.AddNewLogger(rec);

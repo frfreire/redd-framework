@@ -34,10 +34,37 @@ public class PBFTConsensusConfig implements ConsensusAlgorithmConfig {
     /** Id do lider no modo {@link LeaderPolicy#STABLE}. */
     public static final int STABLE_LEADER_ID = 0;
 
+    /** Overhead de mensagem do legado (antes do ADR-0015 Q3-A): 10 B. So o construtor {@code @Deprecated} de testes o usa. */
+    public static final int LEGACY_MESSAGE_OVERHEAD_BYTES = 10;
+
     private final long maxFutureHorizon;
     private final LeaderPolicy leaderPolicy;
+    private final int signatureSizeBytes;
+    private final int messageOverheadBytes;
 
+    /**
+     * Construtor legado, SO PARA TESTES: assinatura 0 e overhead 10 B (o PBFT de antes do ADR-0015 Q2-C/Q3-A). Codigo de
+     * producao (cenarios, redes, {@code MVPComparison}, {@code ByzantineSweep}) usa o de quatro argumentos, sem padrao; um teste
+     * de varredura de fonte garante que nada em {@code src/main} chama este.
+     */
+    @Deprecated
     public PBFTConsensusConfig(long maxFutureHorizon, LeaderPolicy leaderPolicy) {
+        this(maxFutureHorizon, leaderPolicy, 0, LEGACY_MESSAGE_OVERHEAD_BYTES);
+    }
+
+    /**
+     * @param signatureSizeBytes   bytes de assinatura de cada voto e da proposta (ADR-0015 Q2-C); {@code >= 0}; {@code 0} so se
+     *                             escrito de proposito (reproduz o PBFT legado)
+     * @param messageOverheadBytes overhead de cabecalho de cada mensagem (ADR-0015 Q3-A), igual nos tres protocolos; {@code >= 0}
+     */
+    public PBFTConsensusConfig(long maxFutureHorizon, LeaderPolicy leaderPolicy, int signatureSizeBytes,
+                               int messageOverheadBytes) {
+        if (signatureSizeBytes < 0 || messageOverheadBytes < 0) {
+            throw new IllegalArgumentException("signatureSizeBytes e messageOverheadBytes devem ser >= 0: "
+                    + signatureSizeBytes + ", " + messageOverheadBytes);
+        }
+        this.signatureSizeBytes = signatureSizeBytes;
+        this.messageOverheadBytes = messageOverheadBytes;
         if (leaderPolicy == null) {
             throw new IllegalArgumentException("leaderPolicy e obrigatorio e nao tem padrao (STABLE ou ROTATING)");
         }
@@ -54,5 +81,13 @@ public class PBFTConsensusConfig implements ConsensusAlgorithmConfig {
 
     public LeaderPolicy getLeaderPolicy() {
         return leaderPolicy;
+    }
+
+    public int getSignatureSizeBytes() {
+        return signatureSizeBytes;
+    }
+
+    public int getMessageOverheadBytes() {
+        return messageOverheadBytes;
     }
 }
