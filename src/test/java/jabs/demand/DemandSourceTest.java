@@ -561,6 +561,12 @@ class DemandSourceTest {
         DemandFlags f = DemandFlags.parse(m, List.of("HOTSTUFF"));
         assertThrows(IllegalArgumentException.class, () -> f.attach(new Simulator(), "HOTSTUFF", 1L, 512, 20),
                 "lote da flag diferente do config seria ignorado em silencio");
+        java.util.Map<String, String> tx = new java.util.HashMap<>(m);
+        tx.remove("demand-batch-max");
+        tx.put("demand-tx-bytes", "256");
+        DemandFlags ft = DemandFlags.parse(tx, List.of("TENDERMINT"));
+        assertThrows(IllegalArgumentException.class, () -> ft.attach(new Simulator(), "TENDERMINT", 1L, 512, 20),
+                "tx-bytes da flag diferente do config seria ignorado em silencio");
         m.put("demand-batch-max", "4294967297");
         assertThrows(ArithmeticException.class, () -> DemandFlags.parse(m, List.of("PBFT", "HOTSTUFF")));
         m.remove("demand-batch-max");
