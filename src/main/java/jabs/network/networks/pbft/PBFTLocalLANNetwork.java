@@ -24,11 +24,12 @@ public class PBFTLocalLANNetwork extends Network<PBFTNode, SingleNodeType> {
     }
 
     public PBFTNode createNewPBFTNode(Simulator simulator, int nodeID, int numAllParticipants, long maxFutureHorizon,
-                                      PBFTConsensusConfig.LeaderPolicy leaderPolicy) {
+                                      PBFTConsensusConfig.LeaderPolicy leaderPolicy, int signatureSizeBytes,
+                                      int messageOverheadBytes) {
         return new PBFTNode(simulator, this, nodeID,
                 this.sampleDownloadBandwidth(SingleNodeType.LAN_NODE),
                 this.sampleUploadBandwidth(SingleNodeType.LAN_NODE),
-                numAllParticipants, maxFutureHorizon, leaderPolicy);
+                numAllParticipants, maxFutureHorizon, leaderPolicy, signatureSizeBytes, messageOverheadBytes);
     }
 
 
@@ -41,7 +42,8 @@ public class PBFTLocalLANNetwork extends Network<PBFTNode, SingleNodeType> {
     public void populateNetwork(Simulator simulator, int numNodes, ConsensusAlgorithmConfig pbftConsensusConfig) {
         for (int i = 0; i < numNodes; i++) {
             PBFTConsensusConfig cfg = (PBFTConsensusConfig) pbftConsensusConfig;
-            this.addNode(createNewPBFTNode(simulator, i, numNodes, cfg.getMaxFutureHorizon(), cfg.getLeaderPolicy()), SingleNodeType.LAN_NODE);
+            this.addNode(createNewPBFTNode(simulator, i, numNodes, cfg.getMaxFutureHorizon(), cfg.getLeaderPolicy(),
+                    cfg.getSignatureSizeBytes(), cfg.getMessageOverheadBytes()), SingleNodeType.LAN_NODE);
         }
 
         for (Node node:this.getAllNodes()) {

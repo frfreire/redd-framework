@@ -106,6 +106,32 @@ public class ArqReddVotingScenario extends AbstractScenario {
     private Long maxFutureHorizon;
     private PBFTConsensusConfig.LeaderPolicy leaderPolicy;
 
+    private Integer pbftSignatureSizeBytes;
+    private Integer pbftMessageOverheadBytes;
+
+    /** Assinatura de cada voto e da proposta do PBFT (ADR-0015 Q2-C): obrigatoria, sem padrao; {@code 0} so se escrito de proposito. */
+    public void setPbftSignatureSizeBytes(int bytes) {
+        if (bytes < 0) {
+            throw new IllegalArgumentException("pbftSignatureSizeBytes deve ser >= 0: " + bytes);
+        }
+        this.pbftSignatureSizeBytes = bytes;
+    }
+
+    /** Overhead de cabecalho de cada mensagem do PBFT (ADR-0015 Q3-A): obrigatorio, sem padrao. */
+    public void setPbftMessageOverheadBytes(int bytes) {
+        if (bytes < 0) {
+            throw new IllegalArgumentException("pbftMessageOverheadBytes deve ser >= 0: " + bytes);
+        }
+        this.pbftMessageOverheadBytes = bytes;
+    }
+
+    private void exigeTamanhosPbft() {
+        if (pbftSignatureSizeBytes == null || pbftMessageOverheadBytes == null) {
+            throw new IllegalStateException("pbftSignatureSizeBytes e pbftMessageOverheadBytes sao obrigatorios e nao tem padrao: "
+                    + "chame setPbftSignatureSizeBytes(int) e setPbftMessageOverheadBytes(int) antes de run() (ADR-0015 Q2-C, Q3-A)");
+        }
+    }
+
     /** Politica de lideranca do PBFT (PI-14): obrigatoria, sem padrao; chame antes de {@code run()}. */
     public void setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy leaderPolicy) {
         if (leaderPolicy == null) {
@@ -136,8 +162,10 @@ public class ArqReddVotingScenario extends AbstractScenario {
         if (leaderPolicy == null) {
             throw new IllegalStateException("leaderPolicy e obrigatorio e nao tem padrao: chame setLeaderPolicy(...)");
         }
+        exigeTamanhosPbft();
         applyUniformBandwidth(network);
-        network.populateNetwork(this.simulator, this.numNodes, new PBFTConsensusConfig(maxFutureHorizon, leaderPolicy));
+        network.populateNetwork(this.simulator, this.numNodes, new PBFTConsensusConfig(maxFutureHorizon, leaderPolicy,
+                pbftSignatureSizeBytes, pbftMessageOverheadBytes));
 
         // If Byzantine config exists, mark nodes as Byzantine
         if (byzantineConfig != null) {

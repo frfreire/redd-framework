@@ -1,6 +1,6 @@
 # ADR-0013: formação de bloco e demanda (gerador único de transações e fila de pendentes)
 
-- **Estado:** Proposto
+- **Estado:** Aceito (22/11/2026, decisão do humano: **método aceito; valores numéricos no pré-registro**, que os calcula por regra a partir do piloto; ver `.experimento/entrada-decisoes-2026-11-22.yaml` e `docs/plano-execucao-e1e2.md`). Antes: Proposto.
 - **Data:** 2026-10-31
 - **Decisores:** (humano) decisões (1) a (4) aceitas em 2026-10-30; os valores marcados `a definir com o humano` continuam abertos
 - **Trava:** a tarefa de implementação em `src/` (`loop2-jabs-codigo`) do gerador único, da fila de pendentes e da regra de fechamento; a bateria principal; qualquer afirmação do artigo sobre ε_λ do tráfego (ver Consequências). Nada é aberto por este ADR.

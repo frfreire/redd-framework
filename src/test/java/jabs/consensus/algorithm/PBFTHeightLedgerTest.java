@@ -31,7 +31,7 @@ class PBFTHeightLedgerTest {
     @Test
     void ledgerFechaComOsLivrosDoPbftNumaCorridaHonesta() throws Exception {
         PBFTLANScenario sc = new PBFTLANScenario("ledger", 1L, 4, 30.0);
-        sc.setMaxFutureHorizon(TETO); sc.setLeaderPolicy(jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy.ROTATING);
+        sc.setMaxFutureHorizon(TETO); sc.setLeaderPolicy(jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy.ROTATING); sc.setPbftSignatureSizeBytes(0); sc.setPbftMessageOverheadBytes(10);
         sc.run();
         long total = 0, consenso = 0, ledgerTotal = 0, ledgerConsenso = 0, semAltura = 0;
         int finalizadas = 0;

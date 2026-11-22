@@ -72,7 +72,7 @@ class PBFTPoliticaDeLiderancaTest {
         committed.setAccessible(true);
         PBFTLANScenario sc = new PBFTLANScenario("estavel", 1L, 7, 30.0);
         sc.setMaxFutureHorizon(1000L);
-        sc.setLeaderPolicy(LeaderPolicy.STABLE);
+        sc.setLeaderPolicy(LeaderPolicy.STABLE); sc.setPbftSignatureSizeBytes(0); sc.setPbftMessageOverheadBytes(10);
         sc.run();
         for (PBFTNode nd : sc.getNetwork().getAllNodes()) {
             PBFT<PBFTBlock, ?> p = pbft(nd);

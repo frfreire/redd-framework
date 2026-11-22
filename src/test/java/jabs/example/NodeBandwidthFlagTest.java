@@ -40,7 +40,7 @@ class NodeBandwidthFlagTest {
     /** Roda PBFT (LAN, 4 validadores) e devolve o CSV de resultados, com ou sem a flag. */
     private static String rodaPbft(Path out, String... extra) throws Exception {
         java.util.List<String> a = new java.util.ArrayList<>(java.util.List.of("--protocols=PBFT", "--validators=4", "--trials=1",
-                "--duration=20", "--seed=1", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=STABLE",
+                "--duration=20", "--seed=1", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=STABLE", "--pbft-signature-size=0", "--pbft-message-overhead=10",
                 "--n-semantics=nodes", "--output=" + out, "--csv-out=" + out.resolve("mvp-results.csv")));
         a.addAll(java.util.List.of(extra));
         MVPComparison.main(a.toArray(new String[0]));
@@ -106,7 +106,7 @@ class NodeBandwidthFlagTest {
     /** Roda o ByzantineSweep (VOTING, n=10, f=0, 1 trial) e devolve o CSV sem as linhas '#'. */
     private static String rodaSweep(Path out, String... extra) throws Exception {
         java.util.List<String> a = new java.util.ArrayList<>(java.util.List.of("--type=VOTING", "--pbft-max-future-horizon=1000",
-                "--pbft-leader-policy=ROTATING", "--validators=10", "--max-byz=0", "--trials=1", "--duration=40",
+                "--pbft-leader-policy=ROTATING", "--pbft-signature-size=0", "--pbft-message-overhead=10", "--validators=10", "--max-byz=0", "--trials=1", "--duration=40",
                 "--attack=EQUIVOCATION", "--seed=1", "--max-pdv-pct=0.5", "--out=" + out));
         a.addAll(java.util.List.of(extra));
         ByzantineSweep.run(a.toArray(new String[0]));

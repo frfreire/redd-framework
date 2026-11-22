@@ -109,14 +109,30 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
         COMMITTING
     }
 
-    /**
-     * @param maxFutureHorizon teto de retencao: bloco a mais de {@code maxFutureHorizon} alturas a frente da cabeca da
-     *                         cadeia deste no tem o voto descartado sem guardar e seus bytes vao a um contador agregado
-     *                         (paridade com o {@code maxFutureViewHorizon} do HotStuff). {@code > 0}, sem padrao.
-     */
+    /** Legado, SO PARA TESTES: assinatura 0 e overhead 10 B. */
+    @Deprecated
     public PBFT(LocalBlockTree<B> localBlockTree, int numAllParticipants, long maxFutureHorizon,
                 jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy leaderPolicy) {
+        this(localBlockTree, numAllParticipants, maxFutureHorizon, leaderPolicy, 0,
+                jabs.consensus.config.PBFTConsensusConfig.LEGACY_MESSAGE_OVERHEAD_BYTES);
+    }
+
+    /**
+     * @param maxFutureHorizon     teto de retencao: bloco a mais de {@code maxFutureHorizon} alturas a frente da cabeca da
+     *                             cadeia deste no tem o voto descartado sem guardar e seus bytes vao a um contador agregado
+     *                             (paridade com o {@code maxFutureViewHorizon} do HotStuff). {@code > 0}, sem padrao.
+     * @param signatureSizeBytes   assinatura de cada voto e da proposta (ADR-0015 Q2-C), {@code >= 0}
+     * @param messageOverheadBytes overhead de cabecalho de cada mensagem (ADR-0015 Q3-A), {@code >= 0}
+     */
+    public PBFT(LocalBlockTree<B> localBlockTree, int numAllParticipants, long maxFutureHorizon,
+                jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy leaderPolicy, int signatureSizeBytes,
+                int messageOverheadBytes) {
         super(localBlockTree);
+        if (signatureSizeBytes < 0 || messageOverheadBytes < 0) {
+            throw new IllegalArgumentException("signatureSizeBytes e messageOverheadBytes devem ser >= 0");
+        }
+        this.signatureSizeBytes = signatureSizeBytes;
+        this.messageOverheadBytes = messageOverheadBytes;
         if (leaderPolicy == null) {
             throw new IllegalArgumentException("leaderPolicy e obrigatorio e nao tem padrao");
         }
@@ -211,6 +227,8 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
     private long conflictingTotalBytes;
     // PARIDADE-teto-retencao-pbft-tendermint: votos de blocos alem do teto de alturas a frente sao descartados e contados
     private final long maxFutureHorizon;
+    private final int signatureSizeBytes;
+    private final int messageOverheadBytes;
     private final jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy leaderPolicy;
     private long beyondHorizonTotalBytes;
     private long beyondHorizonConsensusBytes;
@@ -450,7 +468,7 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
                         } else {
                             this.peerBlockchainNode.broadcastMessage(
                                     new VoteMessage(
-                                            new PBFTPrepareVote<>(this.peerBlockchainNode, blockVote.getBlock())
+                                            new PBFTPrepareVote<>(this.peerBlockchainNode, blockVote.getBlock(), messageOverheadBytes, signatureSizeBytes)
                                     )
                             );
                         }
@@ -604,12 +622,12 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
                             broadcastEquivocation(block, false);
                         } else if (isByzCommit && "DOUBLE_SIGN".equals(attackCommit)) {
                             // Broadcast two conflicting commits quickly
-                            this.peerBlockchainNode.broadcastMessage(new VoteMessage(new PBFTCommitVote<>(this.peerBlockchainNode, block)));
-                            this.peerBlockchainNode.broadcastMessage(new VoteMessage(new PBFTCommitVote<>(this.peerBlockchainNode, block)));
+                            this.peerBlockchainNode.broadcastMessage(new VoteMessage(new PBFTCommitVote<>(this.peerBlockchainNode, block, messageOverheadBytes, signatureSizeBytes)));
+                            this.peerBlockchainNode.broadcastMessage(new VoteMessage(new PBFTCommitVote<>(this.peerBlockchainNode, block, messageOverheadBytes, signatureSizeBytes)));
                         } else {
                             this.peerBlockchainNode.broadcastMessage(
                                     new VoteMessage(
-                                            new PBFTCommitVote<>(this.peerBlockchainNode, block)
+                                            new PBFTCommitVote<>(this.peerBlockchainNode, block, messageOverheadBytes, signatureSizeBytes)
                                     )
                             );
                         }
@@ -642,8 +660,8 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
             Node nb = neighbors.get(i);
             B chosen = (B) ((i < half) ? a : b);
             Vote vote = prePrepare
-                    ? new PBFTPrePrepareVote<>(this.peerBlockchainNode, chosen)
-                    : new PBFTCommitVote<>(this.peerBlockchainNode, chosen);
+                    ? new PBFTPrePrepareVote<>(this.peerBlockchainNode, chosen, messageOverheadBytes, signatureSizeBytes)
+                    : new PBFTCommitVote<>(this.peerBlockchainNode, chosen, messageOverheadBytes, signatureSizeBytes);
             this.peerBlockchainNode.getNodeNetworkInterface().addToUpLinkQueue(
                     new jabs.network.message.Packet(this.peerBlockchainNode, nb, new VoteMessage(vote)));
         }
@@ -672,7 +690,7 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
         int half = requireEquivocationSplit(neighbors, "PREPARE");
         B alternative = alternativeFor(block);
         for (int i = 0; i < neighbors.size(); i++) {
-            Vote vote = new PBFTPrepareVote<>(this.peerBlockchainNode, i < half ? block : alternative);
+            Vote vote = new PBFTPrepareVote<>(this.peerBlockchainNode, i < half ? block : alternative, messageOverheadBytes, signatureSizeBytes);
             this.peerBlockchainNode.getNodeNetworkInterface().addToUpLinkQueue(
                     new jabs.network.message.Packet(this.peerBlockchainNode, neighbors.get(i), new VoteMessage(vote)));
         }
@@ -777,6 +795,14 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
         return (int) Math.floorMod(height - 1L, (long) this.numAllParticipants);
     }
 
+    public int getSignatureSizeBytes() {
+        return signatureSizeBytes;
+    }
+
+    public int getMessageOverheadBytes() {
+        return messageOverheadBytes;
+    }
+
     public jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy getLeaderPolicy() {
         return leaderPolicy;
     }
@@ -817,7 +843,7 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
                                     BlockFactory.samplePBFTBlockWithTx(peerBlockchainNode.getSimulator(),
                                             peerBlockchainNode.getNetwork().getRandom(),
                                             (PBFTNode) this.peerBlockchainNode, (PBFTBlock) parent, 50)
-                            )
+                            , messageOverheadBytes, signatureSizeBytes)
                     )
             );
         }
