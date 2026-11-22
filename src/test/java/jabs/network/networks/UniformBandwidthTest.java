@@ -120,7 +120,7 @@ class UniformBandwidthTest {
         for (Long bps : new Long[] {null, 7_000_000L}) {
             PBFTLANScenario s = new PBFTLANScenario("bw", 1L, 4, 2.0);
             s.setMaxFutureHorizon(1000L); // FIXTURE de teste
-            s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.STABLE);
+            s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.STABLE); s.setPbftSignatureSizeBytes(0); s.setPbftMessageOverheadBytes(10);
             s.setUniformBandwidthBps(bps);
             s.run();
             long esperado = bps != null ? bps : 100_000_000L; // LAN100M quando nao ha banda uniforme

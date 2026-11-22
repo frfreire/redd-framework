@@ -14,10 +14,11 @@ class ByzantineSweepPoliticaDeLiderancaTest {
     void sweepVotingExigeAPoliticaDeLideranca(@TempDir Path tmp) {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(
                 new String[]{"--type=VOTING", "--validators=4", "--max-byz=0", "--trials=1", "--duration=5", "--attack=SILENT",
-                        "--seed=1", "--max-pdv-pct=0.5", "--pbft-max-future-horizon=1000", "--out=" + tmp.resolve("s.csv")}));
+                        "--seed=1", "--max-pdv-pct=0.5", "--pbft-max-future-horizon=1000", "--pbft-signature-size=0", "--pbft-message-overhead=10",
+                        "--out=" + tmp.resolve("s.csv")}));
         assertTrue(e.getMessage().contains("pbft-leader-policy"), e.getMessage());
         assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(
                 new String[]{"--type=VOTING", "--validators=4", "--max-byz=0", "--trials=1", "--duration=5", "--attack=SILENT",
-                        "--seed=1", "--max-pdv-pct=0.5", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=stable", "--out=" + tmp.resolve("t.csv")}));
+                        "--seed=1", "--max-pdv-pct=0.5", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=stable", "--pbft-signature-size=0", "--pbft-message-overhead=10", "--out=" + tmp.resolve("t.csv")}));
     }
 }

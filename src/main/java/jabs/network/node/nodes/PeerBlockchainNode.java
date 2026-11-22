@@ -182,7 +182,7 @@ public abstract class PeerBlockchainNode<B extends SingleParentBlock<B>, T exten
                 // C_B_consenso: PRE_PREPARE so conta o overhead fixo do anuncio; PREPARE/COMMIT carregam
                 // apenas o hash do bloco e contam inteiros.
                 long consensusOnlyBytes = (blockVote.getVoteType() == PBFTBlockVote.VoteType.PRE_PREPARE)
-                        ? PBFTBlockVote.PBFT_VOTE_SIZE_OVERHEAD
+                        ? packet.getSize() - votedBlock.getSize() // overhead + assinatura (ADR-0015 Q2-C, Q3-A): tudo menos a carga do bloco
                         : packet.getSize();
                 if (isLocalSelfDelivery(packet)) {
                     // D2 (ADR-0015): a autoentrega NAO e C_B (regra 6 do AGENTS.md). No PBFT ela PERCORRE a rede

@@ -41,6 +41,9 @@ class ByzantineSweepAutoentregaCsvTest {
         Path csv = tmp.resolve("so-" + tipo + extra.length).resolve("s.csv");
         List<String> a = new ArrayList<>(List.of("--type=" + tipo, "--seed=12345" /* FIXTURE: sem padrao (ADR-0015 Q26-A) */, "--max-pdv-pct=0.5", "--validators=10", "--max-byz=0", "--trials=0",
                 "--duration=10", "--attack=WITHHOLD", "--n-semantics=legacy", "--out=" + csv));
+        if (tipo.equals("VOTING")) { // ADR-0015 Q2-C/Q3-A: legado escrito de proposito (assinatura 0, overhead 10)
+            a.addAll(List.of("--pbft-signature-size=0", "--pbft-message-overhead=10"));
+        }
         a.addAll(List.of(extra));
         assertThrows(IllegalStateException.class, () -> ByzantineSweep.run(a.toArray(new String[0])), tipo);
         return Files.readString(csv);
@@ -136,7 +139,7 @@ class ByzantineSweepAutoentregaCsvTest {
         // {"0","0"}: Pdv == limiar nao conta (> estrito) e prova que a coluna le o Pdv (blocos > 0 mas Pdv = 0)
         for (String[] caso : new String[][] {{"1e9", "0"}, {"0", "0"}, {"-1", "1"}}) {
             Path out = tmp.resolve("lim" + caso[0]).resolve("s.csv");
-            ByzantineSweep.run(new String[] {"--type=VOTING", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=ROTATING",
+            ByzantineSweep.run(new String[] {"--type=VOTING", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=ROTATING", "--pbft-signature-size=0", "--pbft-message-overhead=10",
                     "--validators=10", "--max-byz=1", "--trials=1", "--duration=40", "--attack=EQUIVOCATION", "--seed=1",
                     "--max-pdv-pct=" + caso[0], "--out=" + out});
             List<String> dados = Files.readAllLines(out).stream().filter(l -> !l.startsWith("#")).toList();
@@ -176,7 +179,7 @@ class ByzantineSweepAutoentregaCsvTest {
     @Test
     void conservacao_antigo_igual_novo_mais_coluna_contra_o_csv_bruto_por_trial() throws IOException {
         Path out = tmp.resolve("e2e").resolve("s.csv");
-        ByzantineSweep.run(new String[] {"--type=VOTING", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=ROTATING", "--validators=10", "--max-byz=1", "--trials=1", "--duration=40",
+        ByzantineSweep.run(new String[] {"--type=VOTING", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=ROTATING", "--pbft-signature-size=0", "--pbft-message-overhead=10", "--validators=10", "--max-byz=1", "--trials=1", "--duration=40",
                 "--attack=EQUIVOCATION", "--seed=1", "--max-pdv-pct=0.5", "--out=" + out});
         List<String> linhas = Files.readAllLines(out);
         assertTrue(linhas.get(0).startsWith("# D2 ") && linhas.get(1).startsWith("# Seed=1 "), linhas.toString());

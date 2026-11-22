@@ -30,6 +30,9 @@ public class HybridArchitectureValidation {
 
     /** Teto de retencao do PBFT usado por este exemplo: valor do estudo (ADR-0015), explicito porque o parametro nao tem padrao. */
     private static final long STUDY_MAX_FUTURE_HORIZON = 1000L;
+    /** Exemplo legado: assinatura 0 e overhead 10 B escritos de proposito (ADR-0015 Q2-C/Q3-A); nao e valor de pesquisa. */
+    private static final int STUDY_PBFT_SIGNATURE_BYTES = 0;
+    private static final int STUDY_PBFT_OVERHEAD_BYTES = 10;
     /** Modo do estudo (ADR-0010 PI-14): lider estavel. */
     private static final jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy STUDY_LEADER_POLICY = jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy.STABLE;
     
@@ -67,6 +70,8 @@ public class HybridArchitectureValidation {
             baselineScenario.setMaxFutureHorizon(STUDY_MAX_FUTURE_HORIZON);
             
             baselineScenario.setLeaderPolicy(STUDY_LEADER_POLICY);
+            baselineScenario.setPbftSignatureSizeBytes(STUDY_PBFT_SIGNATURE_BYTES);
+            baselineScenario.setPbftMessageOverheadBytes(STUDY_PBFT_OVERHEAD_BYTES);
             baselineScenario.addMetricsLogger("output/hybrid-validation/baseline-metrics.csv");
             
             System.out.println("Running baseline simulation (100% public transactions)...");
@@ -111,6 +116,8 @@ public class HybridArchitectureValidation {
             hybridScenario.setMaxFutureHorizon(STUDY_MAX_FUTURE_HORIZON);
             
             hybridScenario.setLeaderPolicy(STUDY_LEADER_POLICY);
+            hybridScenario.setPbftSignatureSizeBytes(STUDY_PBFT_SIGNATURE_BYTES);
+            hybridScenario.setPbftMessageOverheadBytes(STUDY_PBFT_OVERHEAD_BYTES);
             hybridScenario.addMetricsLogger("output/hybrid-validation/hybrid-metrics.csv");
             
             System.out.println("Running hybrid simulation...");
@@ -166,6 +173,8 @@ public class HybridArchitectureValidation {
             byzantineHybrid.setMaxFutureHorizon(STUDY_MAX_FUTURE_HORIZON);
             
             byzantineHybrid.setLeaderPolicy(STUDY_LEADER_POLICY);
+            byzantineHybrid.setPbftSignatureSizeBytes(STUDY_PBFT_SIGNATURE_BYTES);
+            byzantineHybrid.setPbftMessageOverheadBytes(STUDY_PBFT_OVERHEAD_BYTES);
             byzantineHybrid.addMetricsLogger("output/hybrid-validation/hybrid-byzantine-metrics.csv");
             
             System.out.println("Running hybrid simulation with Byzantine validators...");

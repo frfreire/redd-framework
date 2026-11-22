@@ -62,6 +62,8 @@ public class MVPComparison {
         exigirNMinimoDoPbftPuro(protocolList, validatorsList);
         pbftMaxFutureHorizon = parsePbftMaxFutureHorizonIfRequested(protocolList, cli);
         pbftLeaderPolicy = parsePbftLeaderPolicyIfRequested(protocolList, cli);
+        pbftSignatureSize = parsePbftWireSizeIfRequested(protocolList, cli, "pbft-signature-size");
+        pbftMessageOverhead = parsePbftWireSizeIfRequested(protocolList, cli, "pbft-message-overhead");
         TendermintConsensusConfig tendermintConfig = parseTendermintConfigIfRequested(protocolList, cli);
         if (tendermintConfig != null) {
             for (int validators : validatorsList) {
@@ -248,7 +250,7 @@ public class MVPComparison {
             "output", "csv-out", "enable-tx", "tx-interval", NetworkSizing.FLAG, "load-record", "load-record-t0",
             "tm-propose-timeout", "tm-propose-delta", "tm-prevote-timeout", "tm-prevote-delta",
             "tm-precommit-timeout", "tm-precommit-delta", "tm-batch-size", "tm-tx-size", "tm-message-overhead",
-            "tm-signature-size", "tm-proposer-signature-size", "tm-max-future-horizon", "pbft-max-future-horizon", "pbft-leader-policy",
+            "tm-signature-size", "tm-proposer-signature-size", "tm-max-future-horizon", "pbft-max-future-horizon", "pbft-leader-policy", "pbft-signature-size", "pbft-message-overhead",
             "hs-view-timeout", "hs-max-future-view-horizon", "hs-batch-size", "hs-tx-size",
             "hs-individual-signature-size", "hs-aggregated-signature-size", "hs-aggregated-share-size",
             "hs-message-overhead", "hs-signature-mode", "hs-leader-policy", "hs-voter-encoding",
@@ -370,6 +372,55 @@ public class MVPComparison {
                     + "obrigatoria, sem padrao; STABLE = modo do estudo, PI-14)");
         }
         return jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy.fromFlag(v);
+    }
+
+    /** Assinatura e overhead das mensagens do PBFT (ARQ/PBFT; ADR-0015 Q2-C e Q3-A): lidos uma vez; {@code null} se nao pedido. */
+    private static Integer pbftSignatureSize;
+    private static Integer pbftMessageOverhead;
+
+    /**
+     * {@code --pbft-signature-size} e {@code --pbft-message-overhead}: OBRIGATORIAS e sem padrao quando ARQ ou PBFT aparece em
+     * {@code --protocols}; inteiro {@code >= 0} ({@code 0} so se escrito de proposito, reproduz o PBFT legado).
+     */
+    static Integer parsePbftWireSizeIfRequested(java.util.List<String> protocolList, java.util.Map<String, String> cli, String flag) {
+        boolean requested = false;
+        for (String p : protocolList) {
+            String pn = p.trim().toUpperCase(java.util.Locale.ROOT);
+            requested |= "ARQ".equals(pn) || "PBFT".equals(pn);
+        }
+        return requested ? requiredNonNegativeInt(cli, flag, "ARQ/PBFT") : null;
+    }
+
+    /** Inteiro {@code >= 0} obrigatorio e sem padrao (usado tambem pelo {@code ByzantineSweep}, tipo VOTING). */
+    static int requiredNonNegativeInt(java.util.Map<String, String> cli, String flag, String quem) {
+        String v = cli.get(flag);
+        if (v == null || v.isBlank()) {
+            throw new IllegalArgumentException(quem + " exige --" + flag + "=<bytes inteiro >= 0> (obrigatoria, sem padrao; ADR-0015 Q2-C/Q3-A)");
+        }
+        int bytes;
+        try {
+            bytes = Integer.parseInt(v.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("--" + flag + " invalido: '" + v + "'", e);
+        }
+        if (bytes < 0) {
+            throw new IllegalArgumentException("--" + flag + " deve ser >= 0: " + bytes);
+        }
+        return bytes;
+    }
+
+    private static int requirePbftSignatureSize() {
+        if (pbftSignatureSize == null) {
+            throw new IllegalStateException("pbft-signature-size nao foi lida: protocolo ARQ/PBFT exige --pbft-signature-size");
+        }
+        return pbftSignatureSize;
+    }
+
+    private static int requirePbftMessageOverhead() {
+        if (pbftMessageOverhead == null) {
+            throw new IllegalStateException("pbft-message-overhead nao foi lida: protocolo ARQ/PBFT exige --pbft-message-overhead");
+        }
+        return pbftMessageOverhead;
     }
 
     private static jabs.consensus.config.PBFTConsensusConfig.LeaderPolicy requirePbftLeaderPolicy() {
@@ -1389,6 +1440,8 @@ public class MVPComparison {
                             : ByzantineConfig.withExactCount(totalValidators, 0, ByzantineConfig.AttackType.NONE.name(), seed));
             scenario.setMaxFutureHorizon(requirePbftMaxFutureHorizon());
             scenario.setLeaderPolicy(requirePbftLeaderPolicy());
+            scenario.setPbftSignatureSizeBytes(requirePbftSignatureSize());
+            scenario.setPbftMessageOverheadBytes(requirePbftMessageOverhead());
             scenario.addMetricsLogger(outputPath);
             attachLoadRecorder(scenario, "ARQ", seed, outputPath);
             System.out.println(
@@ -1462,6 +1515,8 @@ public class MVPComparison {
         PBFTLANScenario scenario = new PBFTLANScenario("PBFT - " + numNodes + " validators", seed, numNodes, duration);
         scenario.setMaxFutureHorizon(requirePbftMaxFutureHorizon());
         scenario.setLeaderPolicy(requirePbftLeaderPolicy());
+        scenario.setPbftSignatureSizeBytes(requirePbftSignatureSize());
+        scenario.setPbftMessageOverheadBytes(requirePbftMessageOverhead());
         scenario.addMetricsLogger(outputPath);
         attachLoadRecorder(scenario, "PBFT", seed, outputPath);
         System.out.println("Running PBFT scenario (" + numNodes + " validators, seed=" + seed + ") ...");
