@@ -343,6 +343,28 @@ class MVPComparisonHotStuffTest {
                 "--seed=" + seed, "--output=" + out, "--csv-out=" + out.resolve("mvp-results.csv")));
     }
 
+    private static String csvSemComentarios(Path out) throws IOException {
+        return String.join(System.lineSeparator(),
+                Files.readAllLines(out.resolve("mvp-results.csv")).stream().filter(l -> !l.startsWith("#")).toList());
+    }
+
+    /** ADR-0015 Q17-A: a flag chega ao cenario do HotStuff (ausente == 100 Mbps da LAN; 5 Mbps muda o resultado). */
+    @Test
+    void flagDeBandaUniformeChegaAoCenarioDoHotStuff(@TempDir Path tmp) throws Exception {
+        String[][] extras = {{}, {"--node-bandwidth-mbps=100"}, {"--node-bandwidth-mbps=5"}};
+        String[] csv = new String[3];
+        for (int i = 0; i < 3; i++) {
+            Path out = tmp.resolve("r" + i);
+            List<String> base = new ArrayList<>(List.of("--protocols=HOTSTUFF", "--validators=4", "--trials=1", "--duration=20.0",
+                    "--seed=3", "--output=" + out, "--csv-out=" + out.resolve("mvp-results.csv")));
+            base.addAll(List.of(extras[i]));
+            MVPComparison.main(args(fixture(), base.toArray(new String[0])));
+            csv[i] = csvSemComentarios(out);
+        }
+        assertEquals(csv[0], csv[1], "100 Mbps explicito == banda da LAN");
+        org.junit.jupiter.api.Assertions.assertNotEquals(csv[0], csv[2], "5 Mbps tem de mudar o resultado do HotStuff");
+    }
+
     @Test
     void executaHotStuffComAsColunasComuns(@TempDir Path tmp) throws Exception {
         Path out = tmp.resolve("mvp");

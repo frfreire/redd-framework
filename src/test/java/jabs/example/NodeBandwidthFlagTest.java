@@ -33,7 +33,7 @@ class NodeBandwidthFlagTest {
                 "--trials=0", "--seed=1", "--n-semantics=legacy", "--node-bandwidth-mbps=abc", "--output=" + tmp.resolve("m")}));
         assertFalse(Files.exists(tmp.resolve("m")), "nada gravado com a flag invalida");
         assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(new String[] {"--type=VOTING", "--validators=10",
-                "--trials=0", "--seed=1", "--max-pdv-pct=0.5", "--node-bandwidth-mbps=0", "--out=" + tmp.resolve("s.csv")}));
+                "--max-byz=0", "--trials=0", "--seed=1", "--max-pdv-pct=0.5", "--node-bandwidth-mbps=0", "--out=" + tmp.resolve("s.csv")}));
         assertFalse(Files.exists(tmp.resolve("s.csv")), "nada gravado com a flag invalida");
     }
 
@@ -139,5 +139,22 @@ class NodeBandwidthFlagTest {
         String saida = buf.toString(java.nio.charset.StandardCharsets.UTF_8);
         assertFalse(saida.contains("flag desconhecida '--node-bandwidth-mbps'"), saida);
         org.junit.jupiter.api.Assertions.assertTrue(saida.contains("flag-que-nao-existe"), "controle: " + saida);
+    }
+
+    /** Fim a fim no ByzantineSweep com DAGSPER (rede regional): a flag chega ao cenario (ausente != 100 Mbps, pois a banda e regional). */
+    @Test
+    void flagChegaAoCenarioDoDagsperNoSweep(@TempDir Path tmp) throws Exception {
+        String[] csv = new String[2];
+        String[][] extras = {{}, {"--node-bandwidth-mbps=100"}};
+        for (int i = 0; i < 2; i++) {
+            Path out = tmp.resolve("d" + i).resolve("s.csv");
+            java.util.List<String> a = new java.util.ArrayList<>(java.util.List.of("--type=DAGSPER", "--validators=10", "--max-byz=0",
+                    "--trials=1", "--duration=600", "--attack=WITHHOLD", "--seed=1", "--max-pdv-pct=0.5", "--out=" + out));
+            a.addAll(java.util.List.of(extras[i]));
+            ByzantineSweep.run(a.toArray(new String[0]));
+            csv[i] = String.join(System.lineSeparator(), Files.readAllLines(out).stream().filter(l -> !l.startsWith("#")).toList());
+        }
+        org.junit.jupiter.api.Assertions.assertNotEquals(csv[0], csv[1],
+                "a banda regional do DAGsper difere de 100 Mbps uniformes: a flag tem de chegar ao cenario");
     }
 }
