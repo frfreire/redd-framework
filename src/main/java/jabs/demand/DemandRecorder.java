@@ -21,13 +21,17 @@ import java.util.Set;
  * (1 linha) ao fim da corrida: {@code ConfRate = N_conf / (t1 - t0)}, com {@code N_conf} = transacoes distintas cujo bloco
  * teve a primeira finalizacao em {@code [t0, t1]} (contador proprio, nao as listas de {@code SimulationMetrics}), e a
  * inclinacao de Q(t) (fila de pendentes, amostrada a cada primeira finalizacao) na SEGUNDA METADE da janela, por minimos
- * quadrados, com a estatistica t da inclinacao. Criterio (i) do RM-07: {@code SATURATED} se inclinacao > 0 e
+ * quadrados sobre medias de lotes (batch means), com a estatistica t da inclinacao. Criterio (i) do RM-07: {@code SATURATED} se inclinacao > 0 e
  * {@code t > tCritico} (o limiar vem da flag, sem padrao); {@code NOT_SATURATED} caso contrario; {@code NOT_MEASURED} se
  * a segunda metade tem menos de 5 amostras. {@code Theta = ConfRate} so se {@code SATURATED}, senao {@code -1}
- * (sentinela de nao medido, diferente de zero). O criterio de platao entre degraus (iii) e da escada, no script.
+ * (sentinela de nao medido, diferente de zero). Premissas declaradas: cada tx entra em UM bloco (a fila a retira), entao N_conf
+ * por primeira finalizacao de bloco = tx distintas; Q so e amostrada nas finalizacoes (sem finalizacao nao ha amostra: fila
+ * saturada e parada da NOT_MEASURED, nunca SATURATED); t1 = instante do ultimo evento executado (pode passar da duracao);
+ * bloco finalizado sem lista de tx => ConfRate = -1 (RM-09). O criterio de platao entre degraus (iii) e da escada, no script.
  */
 public final class DemandRecorder extends AbstractLogger {
-    private static final int MIN_SAMPLES = 5;
+    private static final int BATCHES = 8;
+    private static final int MIN_SAMPLES = 2 * BATCHES;
 
     private final DemandSource<?> source;
     private final Path file;
@@ -38,6 +42,7 @@ public final class DemandRecorder extends AbstractLogger {
     private final Set<Block<?>> seen = Collections.newSetFromMap(new IdentityHashMap<>());
     private final List<double[]> q = new ArrayList<>(); // {t, Q}, t >= t0
     private long nConf = 0;
+    private boolean extractionFailed = false; // bloco finalizado sem lista de tx: ConfRate nao medido (RM-09)
 
     public DemandRecorder(DemandSource<?> source, String prefix, String protocol, long seed, double t0, double tCritical) {
         if (!(t0 >= 0.0) || !(tCritical > 0.0)) {
@@ -62,12 +67,21 @@ public final class DemandRecorder extends AbstractLogger {
             return;
         }
         Block<?> b = ((BlockFinalizationEvent) event).getBlock();
-        double t = scenario.getSimulator().getSimulationTime(); // mesma convencao do Tt do logger
+        // tempo do simulador no hook; para BlockFinalizationEvent (agendado com atraso 0) e o instante do evento, o mesmo que o
+        // Tt do logger usa em logAfterEachEvent
+        onFinalized(b, scenario.getSimulator().getSimulationTime());
+    }
+
+    /** Primeira finalizacao de {@code b} no instante {@code t} (separado do hook para teste). */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    void onFinalized(Block<?> b, double t) {
         if (!seen.add(b) || t < t0) {
             return;
         }
         if (b instanceof BlockWithTx) {
             nConf += ((BlockWithTx) b).getTxs().size();
+        } else {
+            extractionFailed = true;
         }
         q.add(new double[] {t, source.pending()});
     }
@@ -77,9 +91,46 @@ public final class DemandRecorder extends AbstractLogger {
     }
 
     /**
-     * Criterio (i) do RM-07 sobre as amostras {@code {t, Q}}: regressao linear de Q na SEGUNDA METADE de [t0, t1]
-     * ({@code t >= t0 + (t1-t0)/2}); {@code out} recebe {inclinacao, t}. {@code SATURATED} se inclinacao > 0 e t > tCritico;
-     * {@code NOT_MEASURED} com menos de {@value #MIN_SAMPLES} amostras ou sem variacao de t; senao {@code NOT_SATURATED}.
+     * Regressao linear simples de y em x (n >= 3): {@code out = {inclinacao, t}}, com {@code t = inclinacao / se} e
+     * {@code se = sqrt(SSE / (n-2) / Sxx)}. {@code se = 0}: t = +inf se a inclinacao > 0, senao 0. {@code false} se Sxx = 0.
+     */
+    static boolean regress(double[] x, double[] y, double[] out) {
+        int n = x.length;
+        double mx = 0, my = 0;
+        for (int i = 0; i < n; i++) {
+            mx += x[i];
+            my += y[i];
+        }
+        mx /= n;
+        my /= n;
+        double sxx = 0, sxy = 0;
+        for (int i = 0; i < n; i++) {
+            sxx += (x[i] - mx) * (x[i] - mx);
+            sxy += (x[i] - mx) * (y[i] - my);
+        }
+        if (!(sxx > 0)) {
+            return false;
+        }
+        double slope = sxy / sxx;
+        double sse = 0;
+        for (int i = 0; i < n; i++) {
+            double r = y[i] - (my + slope * (x[i] - mx));
+            sse += r * r;
+        }
+        double se = Math.sqrt(sse / (n - 2) / sxx);
+        out[0] = slope;
+        out[1] = se > 0 ? slope / se : (slope > 0 ? Double.POSITIVE_INFINITY : 0.0);
+        return true;
+    }
+
+    /**
+     * Criterio (i) do RM-07 sobre as amostras {@code {t, Q}}. Q e fortemente autocorrelacionada, entao um OLS direto
+     * subestima o erro-padrao (falso SATURATED de ~37% numa fila estavel com rho=0,9). Por isso as amostras da SEGUNDA METADE
+     * de [t0, t1] ({@code t >= t0 + (t1-t0)/2}) sao agrupadas em {@value #BATCHES} lotes consecutivos de igual contagem
+     * (batch means) e a regressao e feita sobre (tempo medio, Q media) dos lotes, com {@value #BATCHES}-2 graus de liberdade.
+     * {@code out} recebe {inclinacao em Q/s, t}. {@code SATURATED} se inclinacao > 0 e t > tCritico; {@code NOT_MEASURED} com
+     * menos de {@value #MIN_SAMPLES} amostras (por exemplo, fila parada sem finalizacao) ou sem variacao de tempo; senao
+     * {@code NOT_SATURATED}. O t e um indicador robusto, nao um nivel de significancia exato.
      */
     static String classify(List<double[]> q, double t0, double t1, double tCritical, double[] out) {
         double mid = t0 + (t1 - t0) / 2.0;
@@ -89,44 +140,45 @@ public final class DemandRecorder extends AbstractLogger {
                 second.add(s);
             }
         }
-        if (second.size() < MIN_SAMPLES) {
-            return "NOT_MEASURED";
-        }
         int n = second.size();
-        double mx = 0, my = 0;
-        for (double[] s : second) {
-            mx += s[0];
-            my += s[1];
-        }
-        mx /= n;
-        my /= n;
-        double sxx = 0, sxy = 0;
-        for (double[] s : second) {
-            sxx += (s[0] - mx) * (s[0] - mx);
-            sxy += (s[0] - mx) * (s[1] - my);
-        }
-        if (!(sxx > 0)) {
+        if (n < MIN_SAMPLES) {
             return "NOT_MEASURED";
         }
-        double slope = sxy / sxx;
-        double sse = 0;
-        for (double[] s : second) {
-            double r = s[1] - (my + slope * (s[0] - mx));
-            sse += r * r;
+        double[] bx = new double[BATCHES];
+        double[] by = new double[BATCHES];
+        int[] cnt = new int[BATCHES];
+        for (int i = 0; i < n; i++) {
+            int k = (int) ((long) i * BATCHES / n);
+            bx[k] += second.get(i)[0];
+            by[k] += second.get(i)[1];
+            cnt[k]++;
         }
-        double se = Math.sqrt(sse / (n - 2) / sxx);
-        double tStat = se > 0 ? slope / se : (slope > 0 ? Double.POSITIVE_INFINITY : 0.0);
-        out[0] = slope;
-        out[1] = tStat;
-        return (slope > 0 && tStat > tCritical) ? "SATURATED" : "NOT_SATURATED";
+        for (int k = 0; k < BATCHES; k++) {
+            bx[k] /= cnt[k];
+            by[k] /= cnt[k];
+        }
+        double[] r = new double[2];
+        if (!regress(bx, by, r)) {
+            return "NOT_MEASURED";
+        }
+        out[0] = r[0];
+        out[1] = r[1];
+        return (r[0] > 0 && r[1] > tCritical) ? "SATURATED" : "NOT_SATURATED";
     }
 
     @Override
     public void finalLog() {
-        double t1 = scenario.getSimulator().getSimulationTime();
+        write(scenario.getSimulator().getSimulationTime());
+    }
+
+    /** Grava o -demanda.csv com t1 dado (separado do hook para teste). */
+    void write(double t1) {
         double confRate = (t1 > t0) ? nConf / (t1 - t0) : -1.0;
         double[] st = new double[] {Double.NaN, Double.NaN};
-        String status = classify(q, t0, t1, tCritical, st);
+        String status = extractionFailed ? "NOT_MEASURED" : classify(q, t0, t1, tCritical, st);
+        if (extractionFailed) {
+            confRate = -1.0;
+        }
         double slope = st[0];
         double tStat = st[1];
         double theta = status.equals("SATURATED") ? confRate : -1.0;
