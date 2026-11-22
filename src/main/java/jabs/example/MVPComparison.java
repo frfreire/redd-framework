@@ -212,17 +212,7 @@ public class MVPComparison {
                         System.out.println("      ✓ completed");
                     } catch (Exception e) {
                         System.out.println("      ✗ failed: " + e.getMessage());
-                        rethrowIfHotStuff(protocol, validators, runSeed, e);
-                        if ("PBFT".equals(normalizeProtocol(protocol))) {
-                            // PBFT puro e protocolo NOVO (sem comportamento legado a preservar): trial falho NAO vira linha de zeros
-                            throw new IllegalStateException("trial PBFT falhou (n=" + validators + ", seed=" + runSeed
-                                    + "): " + e.getMessage(), e);
-                        }
-                        if (!noAttack(hotStuffAttack) && isAttackCapable(protocol)) {
-                            // ataque uniforme: trial falho sob ataque nao vira linha de zeros nem media sobre menos trials
-                            throw new IllegalStateException("trial " + normalizeProtocol(protocol) + " sob ataque falhou (n="
-                                    + validators + ", seed=" + runSeed + "): " + e.getMessage(), e);
-                        }
+                        tratarFalhaDeTrial(protocol, validators, runSeed, e, hotStuffAttack);
                     }
                 }
                 
@@ -918,6 +908,33 @@ public class MVPComparison {
         return java.util.List.of(new StringBuilder("# attack=").append(attack).append(" byzantine_count=").append(count)
                 .append(" (").append(protocolos).append("; sorteio RandomnessEngine dedicado (semente do trial ^ sal) em [0,n), nao o laco do ARQ; coluna n = validadores;")
                 .append(" particao, abrangencia e coordenacao PROVISORIAS: ADR-0015 Q28)").toString());
+    }
+
+    /**
+     * Decide o que fazer com um trial que falhou: relanca (falha alto) HotStuff, PBFT, qualquer protocolo COM DEMANDA (ADR-0013:
+     * nenhum trial falho vira linha de zeros) e protocolos sob ataque; so os demais legados seguem (a linha sai com zeros, como antes).
+     */
+    static void tratarFalhaDeTrial(String protocol, int validators, long runSeed, Exception e, ByzantineConfig.AttackType attack) {
+        rethrowIfHotStuff(protocol, validators, runSeed, e);
+        if (demand != null) {
+            throw new IllegalStateException("trial " + normalizeProtocol(protocol) + " com demanda falhou (n=" + validators
+                    + ", seed=" + runSeed + "): " + e.getMessage(), e);
+        }
+        if ("PBFT".equals(normalizeProtocol(protocol))) {
+            // PBFT puro e protocolo NOVO (sem comportamento legado a preservar): trial falho NAO vira linha de zeros
+            throw new IllegalStateException("trial PBFT falhou (n=" + validators + ", seed=" + runSeed
+                    + "): " + e.getMessage(), e);
+        }
+        if (!noAttack(attack) && isAttackCapable(protocol)) {
+            // ataque uniforme: trial falho sob ataque nao vira linha de zeros nem media sobre menos trials
+            throw new IllegalStateException("trial " + normalizeProtocol(protocol) + " sob ataque falhou (n="
+                    + validators + ", seed=" + runSeed + "): " + e.getMessage(), e);
+        }
+    }
+
+    /** So para teste: liga/desliga a demanda do MVPComparison sem passar pela CLI. */
+    static void setDemandParaTeste(jabs.demand.DemandFlags d) {
+        demand = d;
     }
 
     /** Liga o registro de carga neste cenario, se ligado por linha de comando. Desligado: retorna sem fazer nada. */
