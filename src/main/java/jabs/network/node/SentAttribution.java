@@ -19,9 +19,12 @@ import jabs.network.node.nodes.PeerBlockchainNode;
 /**
  * Atribuicao dos bytes ENVIADOS a um bloco (ADR-0012 RM-02): a que altura pertence a mensagem de um pacote que acabou de
  * sair da fila de envio. Mesmo criterio de "nomear bloco" dos ganchos de RECEPCAO do ADR-0006 ({@code PeerBlockchainNode}):
- * bloco, proposta, voto e QC nomeiam; gossip de tx, pedido de dado, anuncio por hash, {@code NEW_VIEW} sem QC e voto nil do
+ * bloco, proposta, voto e QC nomeiam; gossip de tx, pedido de dado, {@code NEW_VIEW} sem QC e voto nil do
  * Tendermint NAO nomeiam, e seus bytes ficam no contador "nao atribuido" do no (dentro de S_i e de U, fora de qualquer
  * C_no(b)).
+ *
+ * <p>O anuncio por hash ({@code InvMessage}) nomearia bloco no ADR-0012 RM-02, mas PBFT, HotStuff e Tendermint nao o emitem; por
+ * isso NAO esta implementado aqui (se um protocolo com InvMessage entrar em {@link #supports}, tratar nesta funcao).
  *
  * <p>Atribuicao implementada SO para PBFT, HotStuff e Tendermint ({@link #supports(Node)}); nos demais protocolos o registro
  * grava {@code -1} (nao medido, RM-09), nunca zero. Funcoes puras: sem {@code hashCode}, sem aleatoriedade, sem evento novo

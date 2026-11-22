@@ -57,8 +57,12 @@ import java.util.Locale;
  * queue, measured by scanning the queues, NOT derived from the counters. With {@code t0 = 0} the last term is 0.
  * A violation is a bug in the instrumentation and aborts the record.
  *
- * <p><b>Sentinel.</b> {@code -1} = not measured, different from 0. In this task ConfRate, Theta, U_block_max and
- * UnattributedSent_B are not measured ({@code -1}, {@code ThetaStatus=NOT_MEASURED}); M1a-2/M1b fill them.
+ * <p><b>Sentinel.</b> {@code -1} = not measured, different from 0. ConfRate and Theta are not measured ({@code -1},
+ * {@code ThetaStatus=NOT_MEASURED}: they need the pending queue of ADR-0013). Since task registro-theta-u-cnode (schema
+ * {@link #SCHEMA}) U_block_max (RM-04), UnattributedSent_B and SelfSent_B are measured; the last two and the per-block C_no
+ * of the {@code -t0.csv} exist only for PBFT, HotStuff and Tendermint ({@code -1} elsewhere). Turning the record on
+ * ADDS two columns at the end of the {@code -t0.csv} ({@code CnodeSentMax_B}, {@code CnodeSentMaxNodeID}); no existing
+ * column changes.
  */
 public class LinkLoadRecorder extends AbstractLogger {
     /**
@@ -66,6 +70,12 @@ public class LinkLoadRecorder extends AbstractLogger {
      * The {@code pom.xml} version stays 0.2.0; the suffix marks the output schema introduced by task M1a-1.
      */
     public static final String SIMULATOR_VERSION = "0.2.0+m1a1";
+
+    /**
+     * Schema of the two NEW files, written in their comments. {@link #SIMULATOR_VERSION} is NOT bumped: it is inlined into
+     * outputs that exist with the record off, and changing it would change them (RM-08).
+     */
+    public static final String SCHEMA = "m1a2 (adds U_block_max, UnattributedSent_B, SelfSent_B / SelfSentBytes)";
 
     /** Sentinel for "not measured" (ADR-0012 RM-09). */
     public static final long NOT_MEASURED = -1L;
@@ -333,6 +343,7 @@ public class LinkLoadRecorder extends AbstractLogger {
                 .append(fmt(r.t0)).append(", ").append(fmt(r.t1)).append("] s (t0 explicit on the command line;"
                         + " t1 = time of the last executed event; counters snapshotted at t0 and subtracted)\n")
                 .append("# JVM: ").append(jvmLine).append('\n')
+                .append("# Schema: ").append(SCHEMA).append('\n')
                 .toString();
         String granularity = "# Granularity: PER NODE over W. SentBytes = sum of packet.getSize() of packets whose"
                 + " transmission on the node uplink ended (left the send queue; packets to self that pass the queue"
