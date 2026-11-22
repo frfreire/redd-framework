@@ -285,6 +285,9 @@ public class ByzantineSweep {
 
         Path outPath = Paths.get(out);
         Path outDir = outPath.getParent() == null ? Paths.get(".") : outPath.getParent();
+        // ADR-0015 Q2-C/Q3-A: tamanhos de assinatura e overhead do PBFT (tipo VOTING): obrigatorios, sem padrao, lidos ANTES de gravar
+        final Integer pbftSignatureSize = "VOTING".equals(type) ? MVPComparison.requiredNonNegativeInt(cli, "pbft-signature-size", "tipo VOTING") : null;
+        final Integer pbftMessageOverhead = "VOTING".equals(type) ? MVPComparison.requiredNonNegativeInt(cli, "pbft-message-overhead", "tipo VOTING") : null;
         Files.createDirectories(outDir);
 
         try (BufferedWriter bw = Files.newBufferedWriter(outPath)) {
@@ -353,6 +356,8 @@ public class ByzantineSweep {
                                         .toString();
                                 scenario.setMaxFutureHorizon(pbftMaxFutureHorizon(cli));
                                 scenario.setLeaderPolicy(pbftLeaderPolicy(cli));
+                                scenario.setPbftSignatureSizeBytes(pbftSignatureSize);
+                                scenario.setPbftMessageOverheadBytes(pbftMessageOverhead);
                                 Files.createDirectories(Paths.get(tmp).getParent());
                                 scenario.addMetricsLogger(tmp, metrics);
                                 scenario.setUniformBandwidthBps(uniformBandwidthBps);
@@ -611,7 +616,7 @@ public class ByzantineSweep {
 
     /** Flags que o programa le (as demais sao ignoradas com aviso no stderr). Array: sem colecao hash nem classe nova. */
     private static final String[] KNOWN = {"validators", "max-byz", "trials", "duration", "type", "attack",
-            "enable-tx", "tx-interval", "out", "seed", "node-bandwidth-mbps", "turn-length", "epoch-length", "max-pdv-pct", "pbft-max-future-horizon", "pbft-leader-policy",
+            "enable-tx", "tx-interval", "out", "seed", "node-bandwidth-mbps", "turn-length", "epoch-length", "max-pdv-pct", "pbft-signature-size", "pbft-message-overhead", "pbft-max-future-horizon", "pbft-leader-policy",
             NetworkSizing.FLAG, ByzantineConfig.ALLOW_BEYOND_BFT_THRESHOLD};
 
     /** Flags aceitas, como conjunto (para testes e mensagens). */

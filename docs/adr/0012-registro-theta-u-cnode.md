@@ -1,6 +1,6 @@
 # ADR-0012: registro de Θ, U e C_nó no simulador
 
-- **Estado:** Proposto
+- **Estado:** Aceito (22/11/2026, decisão do humano: **método aceito; valores numéricos no pré-registro**, que os calcula por regra a partir do piloto; ver `.experimento/entrada-decisoes-2026-11-22.yaml` e `docs/plano-execucao-e1e2.md`). Antes: Proposto.
 - **Data:** 2026-10-30
 - **Decisores:** (humano) decisão (a) aceita em 2026-10-30; os parâmetros marcados `a definir com o humano` continuam abertos
 - **Trava:** a tarefa de instrumentação em `src/` (`loop2-jabs-codigo`) e a bateria principal (E1 e execuções de saturação). Nada é aberto por este ADR.
