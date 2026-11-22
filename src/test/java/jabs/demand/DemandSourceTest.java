@@ -806,6 +806,70 @@ class DemandSourceTest {
         assertThrows(Exception.class, () -> roda(sc, "AMBIFY", flagsEth("AMBIFY", 2000.0, 1000, 21000L), 0, 0));
     }
 
+    // ------------------------------------------------------------------ S1b, rodada 2
+
+    private static java.util.Map<String, String> demandaCsv(java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path f;
+        try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(dir)) {
+            f = s.filter(p -> p.getFileName().toString().endsWith("-demanda.csv")).findFirst().orElseThrow();
+        }
+        List<String> l = Files.readAllLines(f).stream().filter(x -> !x.startsWith("#")).toList();
+        String[] h = l.get(0).split(",");
+        String[] v = l.get(1).split(",");
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        for (int i = 0; i < h.length; i++) {
+            m.put(h[i], v[i]);
+        }
+        return m;
+    }
+
+    private static String[] cliEth(String proto, java.nio.file.Path tmp, String dur, String... extra) {
+        List<String> a = new ArrayList<>(List.of("--protocols=" + proto, "--validators=10", "--trials=1", "--duration=" + dur,
+                "--seed=1", "--n-semantics=nodes", "--demand-regime=poisson", "--demand-rate-tps=3", "--demand-batch-max=25",
+                "--demand-tx-bytes=512", "--demand-sat-t=3", "--demand-t0=5", "--demand-tx-gas=21000",
+                "--output=" + tmp.resolve("o"), "--csv-out=" + tmp.resolve("o/r.csv")));
+        a.addAll(List.of(extra));
+        return a.toArray(new String[0]);
+    }
+
+    /** Pela CLI, MCO2 e AMBIFY ligam a demanda (a ligacao do MVPComparison), gravam o -demanda.csv e a contabilidade fecha. */
+    @Test
+    void casperEParliaPelaCliGravamDemandaEConservam(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        for (String[] caso : new String[][] {{"MCO2", "800"}, {"AMBIFY", "90"}}) {
+            java.nio.file.Path d = Files.createDirectories(tmp.resolve(caso[0]));
+            jabs.example.MVPComparison.main(cliEth(caso[0], d, caso[1]));
+            java.util.Map<String, String> m = demandaCsv(d);
+            long gerado = Long.parseLong(m.get("Generated"));
+            long tirado = Long.parseLong(m.get("Taken"));
+            long fila = (long) Double.parseDouble(m.get("Q_end"));
+            long confTotal = Long.parseLong(m.get("NConfTotal"));
+            assertTrue(gerado > 0 && tirado > 0 && confTotal > 0, caso[0] + " com demanda: " + m);
+            assertEquals(gerado, fila + tirado, caso[0] + ": gerado = fila final + tirado (conservacao)");
+            assertEquals(tirado - confTotal, Long.parseLong(m.get("TakenNotConfirmed")), caso[0]);
+            assertTrue(confTotal <= tirado, caso[0] + ": confirmadas <= tiradas");
+        }
+    }
+
+    /** Lote x gas acima do limite do bloco falha ANTES de rodar, pela CLI (antes era engolido pelo catch do cenario). */
+    @Test
+    void loteQueEstouraOGasFalhaNaCliAntesDeRodar(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) {
+        for (String proto : new String[] {"MCO2", "AMBIFY"}) {
+            assertThrows(IllegalArgumentException.class, () -> jabs.example.MVPComparison.main(
+                    cliEth(proto, tmp, "60", "--demand-batch-max=1000")), proto);
+        }
+        assertTrue(!Files.exists(tmp.resolve("o")), "nada gravado");
+    }
+
+    /** O limite no motor (defesa em profundidade): lote que o parse nao viu (fonte montada a mao) falha alto, sem engolir. */
+    @Test
+    void motorRecusaLoteQueEstouraOGas() {
+        jabs.scenario.ParliaBSCNetworkScenario sc = new jabs.scenario.ParliaBSCNetworkScenario("d-parlia-motor", 1L, 90.0, 3.0, 3, 21, 4, 8);
+        DemandSource<jabs.ledgerdata.ethereum.EthereumTx> src = DemandSource.poisson(sc.getSimulator(),
+                x -> new jabs.ledgerdata.ethereum.EthereumTx(512, 1_000_000L), 20, 1L, 2000.0);
+        src.start();
+        assertThrows(IllegalStateException.class, sc::run);
+    }
+
     /** Pela linha de comando: grava o -demanda.csv; t0 fora da corrida falha antes de rodar; demanda em POS falha alto. */
     @Test
     void mainGravaODemandaCsvEValidaAJanela(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {

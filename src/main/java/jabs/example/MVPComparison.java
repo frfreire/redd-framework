@@ -1648,6 +1648,9 @@ public class MVPComparison {
             metrics = scenario.getMetrics();
             printScenarioFinilizedMetrics(metrics);
         } catch (Exception e) {
+            if (demand != null) { // com demanda uma falha NAO vira linha de aparencia valida (ADR-0013: falha alto)
+                throw (e instanceof RuntimeException) ? (RuntimeException) e : new IllegalStateException(e);
+            }
             System.out.println("⚠️  MCO2 simulation failed: " + e.getMessage());
             e.printStackTrace();
         }
@@ -1711,6 +1714,9 @@ public class MVPComparison {
             metrics = scenario.getMetrics();
             printScenarioFinilizedMetrics(metrics);
         } catch (Exception e) {
+            if (demand != null) { // com demanda uma falha NAO vira linha de aparencia valida (ADR-0013: falha alto)
+                throw (e instanceof RuntimeException) ? (RuntimeException) e : new IllegalStateException(e);
+            }
             System.out.println("⚠️  Ambify simulation failed: " + e.getMessage());
             e.printStackTrace();
         }

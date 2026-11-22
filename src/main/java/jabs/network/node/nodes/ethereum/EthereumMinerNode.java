@@ -26,6 +26,11 @@ public class EthereumMinerNode extends EthereumNode implements MinerNode {
     protected Simulator.ScheduledEvent miningProcess;
     static final long MAXIMUM_BLOCK_GAS = 12500000;
 
+    /** Limite de gas por bloco (para validar o lote da demanda antes de rodar). */
+    public static long maximumBlockGas() {
+        return MAXIMUM_BLOCK_GAS;
+    }
+
     public EthereumMinerNode(Simulator simulator, Network network, int nodeID,
                              long downloadBandwidth, long uploadBandwidth, double hashPower, EthereumBlock genesisBlock,
                              GhostProtocolConfig ghostProtocolConfig) {

@@ -43,6 +43,7 @@ public final class DemandRecorder extends AbstractLogger {
     private final Set<Block<?>> seen = Collections.newSetFromMap(new IdentityHashMap<>());
     private final List<double[]> q = new ArrayList<>(); // {t, Q}, t >= t0
     private long nConf = 0;
+    private long nConfTotal = 0;
     private boolean extractionFailed = false; // bloco finalizado sem lista de tx: ConfRate nao medido (RM-09)
 
     public DemandRecorder(DemandSource<?> source, String prefix, String protocol, long seed, double t0, double tCritical) {
@@ -76,7 +77,13 @@ public final class DemandRecorder extends AbstractLogger {
     /** Primeira finalizacao de {@code b} no instante {@code t} (separado do hook para teste). */
     @SuppressWarnings({"rawtypes", "unchecked"})
     void onFinalized(Block<?> b, double t) {
-        if (!seen.add(b) || t < t0) {
+        if (!seen.add(b)) {
+            return;
+        }
+        if (b instanceof BlockWithTx) {
+            nConfTotal += ((BlockWithTx) b).getTxs().size(); // desde o inicio, inclusive antes de t0 (conservacao)
+        }
+        if (t < t0) {
             return;
         }
         if (b instanceof BlockWithTx) {
@@ -197,13 +204,14 @@ public final class DemandRecorder extends AbstractLogger {
         double slope = Double.isNaN(st[0]) ? -1.0 : st[0]; // -1 = nao medido (RM-09), nunca NaN
         double tStat = Double.isNaN(st[1]) ? -1.0 : st[1];
         double theta = status.equals("SATURATED") ? confRate : -1.0;
-        double qEnd = q.isEmpty() ? source.pending() : q.get(q.size() - 1)[1];
+        double qEnd = source.pending(); // fila FINAL (nao a amostra da ultima finalizacao): Generated = Q_end + Taken
         String header = "Seed,Protocol,WindowStart_s,WindowEnd_s,Generated,Taken,NConf,ConfRate_tx_per_s,Q_end,"
-                + "Q_slope_per_s,Q_slope_t,Theta_tx_per_s,ThetaStatus";
+                + "Q_slope_per_s,Q_slope_t,Theta_tx_per_s,ThetaStatus,NConfTotal,TakenNotConfirmed";
         String row = seed + "," + protocol + "," + t0 + "," + t1 + "," + source.getGenerated() + "," + source.getTaken()
-                + "," + nConf + "," + confRate + "," + qEnd + "," + slope + "," + tStat + "," + theta + "," + status;
+                + "," + nConf + "," + confRate + "," + qEnd + "," + slope + "," + tStat + "," + theta + "," + status
+                + "," + nConfTotal + "," + (source.getTaken() - nConfTotal);
         try {
-            Files.writeString(file, "# Schema: demanda-v1; ConfRate=NConf/(t1-t0) (tx distintas, 1a finalizacao em [t0,t1]); "
+            Files.writeString(file, "# Schema: demanda-v2; Generated = Q_end(final) + Taken; TakenNotConfirmed = Taken - NConfTotal = tx tiradas para bloco que NAO finalizou ate o fim (fork perdido, equivocacao ou cauda ainda nao finalizada) - NAO voltam a fila (ADR-0013, declarado; Casper 3000 s: 3 a 7 por cento do Taken); Casper finaliza em rajadas por checkpoint: Theta exige duracao longa; ConfRate=NConf/(t1-t0) (tx distintas, 1a finalizacao em [t0,t1]); "
                     + "Q amostrada a cada 1a finalizacao; saturacao = criterio (i) do RM-07 (inclinacao de Q na 2a metade, "
                     + "t > " + tCritical + "); -1 = nao medido\n" + header + "\n" + row + "\n", StandardCharsets.UTF_8);
         } catch (IOException e) {
