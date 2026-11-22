@@ -120,6 +120,9 @@ public class CasperEthereumNetworkScenario extends AbstractScenario {
     protected void insertInitialEvents() {
         ((CasperFFGGlobalBlockchainNetwork<?>) network).startAllMiningProcesses();
         
+        if (simulator.getDemandSource() != null) {
+            return; // ADR-0013: com demanda a fila e a unica fonte de transacoes
+        }
         // Schedule recurring transaction generation using the built-in TxGenerationProcess
         double txInterval = 0.5; // Generate transactions every 0.5 seconds
         jabs.simulator.event.TxGenerationProcessRandomNetworkNode txProcess = 

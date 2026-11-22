@@ -190,18 +190,28 @@ class DemandSourceTest {
         final List<int[]> linhas = new ArrayList<>(); // {size, nTx, somaTx}
         final List<Double> latencias = new ArrayList<>(); // finalizacao - chegada, por tx
         jabs.scenario.AbstractScenario sc;
+        final List<Long> gasPorTx = new ArrayList<>();
+        boolean todasComChegada = true;
+        int geracoesAntigas = 0; // eventos do gerador antigo de tx (devem ser 0 com demanda)
 
         @Override public void initialLog() { }
 
         @Override
         @SuppressWarnings({"rawtypes", "unchecked"})
         public void logBeforeEachEvent(Event e) {
+            if (e instanceof jabs.simulator.event.TxGenerationProcessRandomNetworkNode) {
+                geracoesAntigas++;
+            }
             if (e instanceof BlockFinalizationEvent f && f.getBlock() instanceof BlockWithTx bw && vistos.add(f.getBlock())) {
                 int soma = 0;
                 Set<Tx> txs = bw.getTxs();
                 for (Tx t : txs) {
                     soma += t.getSize();
                     latencias.add(sc.getSimulator().getSimulationTime() - t.getArrivalTime());
+                    todasComChegada &= !Double.isNaN(t.getArrivalTime());
+                    if (t instanceof jabs.ledgerdata.ethereum.EthereumTx) {
+                        gasPorTx.add(((jabs.ledgerdata.ethereum.EthereumTx) t).getGas());
+                    }
                 }
                 linhas.add(new int[] {f.getBlock().getSize(), txs.size(), soma});
             }
@@ -275,14 +285,14 @@ class DemandSourceTest {
                 .maxFutureViewHorizon(1000L).batchSize(20).txSizeBytes(S_TX).individualSignatureSizeBytes(64)
                 .aggregatedSignatureSizeBytes(96).aggregatedShareSizeBytes(96).build();
         HotStuffLANScenario sc = new HotStuffLANScenario("d-hs", 1L, 4, 30.0, cfg);
-        confere(roda(sc, "HOTSTUFF", flags("poisson", 400.0, 999, 999), S_TX, 20), S_TX, 20, true);
+        confere(roda(sc, "HOTSTUFF", flags("poisson", 400.0, 20, S_TX), S_TX, 20), S_TX, 20, true);
     }
 
     @Test
     void tendermintBlocoEDimensionadoPelaFila() {
         TendermintConsensusConfig cfg = TendermintTestConfig.config(); // lote 20, tx 512
         TendermintLANScenario sc = new TendermintLANScenario("d-tm", 1L, 4, 30.0, cfg);
-        confere(roda(sc, "TENDERMINT", flags("poisson", 400.0, 999, 999), cfg.getTxSizeBytes(), cfg.getBatchSize()),
+        confere(roda(sc, "TENDERMINT", flags("poisson", 400.0, 20, S_TX), cfg.getTxSizeBytes(), cfg.getBatchSize()),
                 cfg.getTxSizeBytes(), cfg.getBatchSize(), true);
     }
 
@@ -319,11 +329,11 @@ class DemandSourceTest {
     @Test
     void hotstuffETendermintComTaxaBaixaTemBlocosParciais() {
         Blocos hs = roda(new HotStuffLANScenario("d-hs-b", 1L, 4, 30.0, hsCfg()), "HOTSTUFF",
-                flags("poisson", 2.0, 999, 999), S_TX, 20);
+                flags("poisson", 2.0, 20, S_TX), S_TX, 20);
         assertTrue(hs.linhas.size() >= 3 && hs.linhas.stream().allMatch(l -> l[1] < 20 && l[1] * S_TX == l[0]), "HS parcial");
         TendermintConsensusConfig tc = TendermintTestConfig.config();
         Blocos tm = roda(new TendermintLANScenario("d-tm-b", 1L, 4, 30.0, tc), "TENDERMINT",
-                flags("poisson", 2.0, 999, 999), tc.getTxSizeBytes(), tc.getBatchSize());
+                flags("poisson", 2.0, 20, S_TX), tc.getTxSizeBytes(), tc.getBatchSize());
         assertTrue(tm.linhas.size() >= 3 && tm.linhas.stream().allMatch(l -> l[1] < 20 && l[1] * S_TX == l[0]), "TM parcial");
     }
 
@@ -469,10 +479,417 @@ class DemandSourceTest {
         assertEquals("SATURATED", DemandRecorder.classify(m, 0, 100, tm * 0.99, st));
         assertEquals("NOT_SATURATED", DemandRecorder.classify(m, 0, 100, tm * 1.01, st));
         // poucas amostras na segunda metade: nao medido (nunca um veredito)
-        assertEquals("NOT_MEASURED", DemandRecorder.classify(serie(50, 100, 4, t -> 10 * t), 0, 100, 3.0, st));
-        assertEquals("SATURATED", DemandRecorder.classify(serie(50, 100, 5, t -> 10 * t + r.nextGaussian()), 0, 100, 3.0, st));
+        assertEquals("NOT_MEASURED", DemandRecorder.classify(serie(50, 100, 15, t -> 10 * t), 0, 100, 3.0, st));
+        assertEquals("SATURATED", DemandRecorder.classify(serie(50, 100, 16, t -> 10 * t + r.nextGaussian()), 0, 100, 3.0, st));
         // t constante (sem variacao de tempo): nao medido
         assertEquals("NOT_MEASURED", DemandRecorder.classify(java.util.Collections.nCopies(10, new double[] {60, 5}), 0, 100, 3.0, st));
+    }
+
+    // ------------------------------------------------------------------ rodada 1 do critic
+
+    /** Media do MMPP-2 = media do Poisson a ~1,5% (4 sementes x 200000 s) e dispersao igual a teoria fechada do MMPP-2. */
+    @Test
+    void mmpp2MediaEDispersaoConferemComATeoria() {
+        double soma = 0;
+        double idc2 = 0;
+        double idc20 = 0;
+        int seeds = 4;
+        for (long s = 1; s <= seeds; s++) {
+            Simulator sim = new Simulator();
+            List<Double> ts = chegadas(mmpp(sim, 100 + s, 5.0), sim, 200000.0);
+            soma += ts.size() / 200000.0;
+            idc2 += dispersao(ts, 200000.0, 2.0);
+            idc20 += dispersao(ts, 200000.0, 20.0);
+        }
+        assertEquals(5.0, soma / seeds, 5.0 * 0.015, "media = media do Poisson (1,5%)");
+        assertEquals(13.68, idc2 / seeds, 13.68 * 0.08, "IDC(2 s) do MMPP-2 pela teoria fechada");
+        assertEquals(30.12, idc20 / seeds, 30.12 * 0.08, "IDC(20 s) do MMPP-2 pela teoria fechada");
+    }
+
+    /** A chegada e o instante de GERACAO, medido por fora (a fabrica roda no instante da chegada). */
+    @Test
+    void chegadaEOInstanteDeGeracaoMedidoPorFora() {
+        Simulator sim = new Simulator();
+        java.util.Map<PBFTTx, Double> geracao = new java.util.IdentityHashMap<>();
+        DemandSource<PBFTTx> src = DemandSource.poisson(sim, x -> {
+            PBFTTx tx = new PBFTTx(S_TX, 32);
+            geracao.put(tx, sim.getSimulationTime());
+            return tx;
+        }, 100, 9L, 30.0);
+        chegadas(src, sim, 20.0);
+        Set<PBFTTx> tirados = src.take(50);
+        assertEquals(50, tirados.size());
+        for (PBFTTx tx : tirados) {
+            assertEquals(geracao.get(tx), tx.getArrivalTime(), 0.0, "chegada = instante de geracao, nao o do take");
+            assertTrue(tx.getArrivalTime() < sim.getSimulationTime(), "tirada depois de chegar (espera na fila)");
+        }
+    }
+
+    /** O fluxo da demanda usa semente ^ sal: a mesma semente SEM o sal da outra sequencia. */
+    @Test
+    void fluxoUsaSementeComSal() {
+        Simulator a = new Simulator();
+        java.util.Map<String, String> m = new java.util.HashMap<>(Map.of("demand-regime", "poisson", "demand-rate-tps", "10",
+                "demand-batch-max", "20", "demand-tx-bytes", "512", "demand-t0", "5", "demand-sat-t", "3"));
+        DemandSource<?> viaFlags = DemandFlags.parse(m, List.of("PBFT")).attach(a, "PBFT", 7L, 0, 0);
+        while (a.peekEventTime() < 30.0) {
+            a.executeNextEvent();
+        }
+        Simulator b = new Simulator();
+        DemandSource<PBFTTx> manual = DemandSource.poisson(b, x -> new PBFTTx(512, 32), 20, 7L ^ 0x44454D414E44L, 10.0);
+        manual.start();
+        while (b.peekEventTime() < 30.0) {
+            b.executeNextEvent();
+        }
+        assertEquals(manual.getGenerated(), viaFlags.getGenerated(), "mesma sequencia com semente ^ sal");
+        Simulator c = new Simulator();
+        DemandSource<PBFTTx> semSal = DemandSource.poisson(c, x -> new PBFTTx(512, 32), 20, 7L, 10.0);
+        semSal.start();
+        while (c.peekEventTime() < 30.0) {
+            c.executeNextEvent();
+        }
+        assertNotEquals(manual.getGenerated(), semSal.getGenerated(), "sem o sal a sequencia e outra");
+    }
+
+    /** Estado inicial do MMPP-2 sorteado da distribuicao estacionaria: P(rajada) = W/P = 0,1. */
+    @Test
+    void estadoInicialEEstacionario() {
+        int rajada = 0;
+        int n = 20000;
+        for (long s = 0; s < n; s++) {
+            if (DemandSource.mmpp2(new Simulator(), x -> new PBFTTx(1, 32), 1, s * 2654435761L + 12345L, 1.0, 0.5, 2.0, 20.0).inBurst()) {
+                rajada++;
+            }
+        }
+        assertEquals(0.10, rajada / (double) n, 0.01);
+    }
+
+    @Test
+    void flagsDeHsETmCoincidemComOConfigECastNaoTrunca() {
+        java.util.Map<String, String> m = new java.util.HashMap<>(Map.of("demand-regime", "poisson", "demand-rate-tps", "10",
+                "demand-batch-max", "10", "demand-t0", "5", "demand-sat-t", "3"));
+        DemandFlags f = DemandFlags.parse(m, List.of("HOTSTUFF"));
+        assertThrows(IllegalArgumentException.class, () -> f.attach(new Simulator(), "HOTSTUFF", 1L, 512, 20),
+                "lote da flag diferente do config seria ignorado em silencio");
+        java.util.Map<String, String> tx = new java.util.HashMap<>(m);
+        tx.remove("demand-batch-max");
+        tx.put("demand-tx-bytes", "256");
+        DemandFlags ft = DemandFlags.parse(tx, List.of("TENDERMINT"));
+        assertThrows(IllegalArgumentException.class, () -> ft.attach(new Simulator(), "TENDERMINT", 1L, 512, 20),
+                "tx-bytes da flag diferente do config seria ignorado em silencio");
+        m.put("demand-batch-max", "4294967297");
+        assertThrows(ArithmeticException.class, () -> DemandFlags.parse(m, List.of("PBFT", "HOTSTUFF")));
+        m.remove("demand-batch-max");
+        assertTrue(DemandFlags.parse(m, List.of("HOTSTUFF")) != null, "sem PBFT o lote vem do config");
+        assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(m, List.of("PBFT")), "com PBFT e obrigatoria");
+    }
+
+    /** Equivocacao do Tendermint com demanda: o conflitante tem o MESMO tamanho e nenhuma tx (nao drena a fila). */
+    @Test
+    void equivocacaoDoTendermintComDemandaNaoDrenaAFilaNoConflitante() throws Exception {
+        TendermintConsensusConfig cfg = TendermintTestConfig.config();
+        jabs.config.ByzantineConfig byz = new jabs.config.ByzantineConfig(4, Set.of(1), "EQUIVOCATION", 1L);
+        TendermintLANScenario sc = new TendermintLANScenario("d-tm-eq", 1L, 4, 20.0, cfg, byz);
+        final java.util.Map<Integer, List<jabs.ledgerdata.Block<?>>> porAltura = new java.util.TreeMap<>();
+        sc.AddNewLogger(new AbstractLogger() {
+            @Override public void initialLog() { }
+
+            @Override
+            public void logBeforeEachEvent(Event e) {
+                if (e instanceof jabs.simulator.event.PacketDeliveryEvent pd
+                        && pd.packet.getFrom().getNodeID() == 1
+                        && pd.packet.getMessage() instanceof jabs.network.message.TendermintProposalMessage pm) {
+                    List<jabs.ledgerdata.Block<?>> l = porAltura.computeIfAbsent(pm.getBlock().getHeight(), k -> new ArrayList<>());
+                    if (l.stream().noneMatch(x -> x == pm.getBlock())) {
+                        l.add(pm.getBlock());
+                    }
+                }
+            }
+
+            @Override public void logAfterEachEvent(Event e) { }
+
+            @Override public void finalLog() { }
+        });
+        flags("poisson", 5000.0, 20, S_TX).attach(sc.getSimulator(), "TENDERMINT", 1L, cfg.getTxSizeBytes(), cfg.getBatchSize());
+        sc.run();
+        // Cada bloco proposto pelo bizantino e REAL (tem tx: tamanho = nTx * s_tx) ou ALTERNATIVO (0 tx, tamanho do real).
+        // Um alternativo que drenasse a fila teria nTx > 0 com tamanho != nTx * s_tx.
+        int reais = 0;
+        int alternativos = 0;
+        for (List<jabs.ledgerdata.Block<?>> l : porAltura.values()) {
+            for (jabs.ledgerdata.Block<?> blk : l) {
+                @SuppressWarnings({"rawtypes", "unchecked"})
+                int n = ((BlockWithTx) blk).getTxs().size();
+                if (n > 0) {
+                    assertEquals(n * S_TX, blk.getSize(), "bloco com tx: tamanho = nTx * s_tx");
+                    reais++;
+                } else if (blk.getSize() > 0) {
+                    alternativos++;
+                }
+            }
+        }
+        assertTrue(reais >= 1 && alternativos >= 1, "real e alternativo observados: " + reais + "/" + alternativos
+                + " alturas=" + porAltura.keySet());
+    }
+
+    /** Sob demanda o cabecalho do CSV do PBFT nao diz mais "Tt nao medido" e o Tt e medido (> 0). */
+    @Test
+    void pbftComDemandaTemTtMedidoNoCsv(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        jabs.example.MVPComparison.main(new String[] {"--protocols=PBFT", "--validators=4", "--trials=1", "--duration=30",
+                "--seed=1", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=STABLE", "--pbft-signature-size=64",
+                "--pbft-message-overhead=10", "--n-semantics=nodes", "--demand-regime=poisson", "--demand-rate-tps=50",
+                "--demand-batch-max=20", "--demand-tx-bytes=512", "--demand-sat-t=3", "--demand-t0=5",
+                "--output=" + tmp.resolve("o"), "--csv-out=" + tmp.resolve("o/r.csv")});
+        String csv = Files.readString(tmp.resolve("o/r.csv"));
+        assertTrue(csv.contains("Tt medido"), "cabecalho declara o Tt medido");
+        assertTrue(!csv.contains("NAO MEDIDO: o PBFT puro nao tem gerador"), "nao afirma o contrario");
+        String linha = csv.lines().filter(l -> l.startsWith("PBFT")).findFirst().orElseThrow();
+        String[] c = linha.split(";");
+        assertTrue(Double.parseDouble(c[c.length - 2].replace(',', '.')) > 0.0, "Tt_avg > 0: " + linha);
+    }
+
+    /** Oraculo do t calculado a mao: y = [1,2,2,4,3,5,6,6] em x = 1..8: inclinacao 0,75, SSE 2,25, t = 7,9373 (6 gl). */
+    @Test
+    void regressaoConfereComOCalculoAMao() {
+        double[] x = {1, 2, 3, 4, 5, 6, 7, 8};
+        double[] y = {1, 2, 2, 4, 3, 5, 6, 6};
+        double[] out = new double[2];
+        assertTrue(DemandRecorder.regress(x, y, out));
+        assertEquals(0.75, out[0], 1e-12);
+        assertEquals(7.9373, out[1], 1e-3);
+        // serie perfeitamente linear: se = 0 -> t = +inf com inclinacao positiva, e 0 com inclinacao nula/negativa
+        double[] lin = {2, 4, 6, 8, 10, 12, 14, 16};
+        assertTrue(DemandRecorder.regress(x, lin, out));
+        assertEquals(Double.POSITIVE_INFINITY, out[1]);
+        double[] plana = {5, 5, 5, 5, 5, 5, 5, 5};
+        assertTrue(DemandRecorder.regress(x, plana, out));
+        assertEquals(0.0, out[1], 0.0);
+        double[] desce = {16, 14, 12, 10, 8, 6, 4, 2};
+        assertTrue(DemandRecorder.regress(x, desce, out));
+        assertEquals(0.0, out[1], 0.0);
+        assertTrue(!DemandRecorder.regress(new double[] {3, 3, 3}, new double[] {1, 2, 3}, out), "sem variacao de x");
+    }
+
+    /** t exatamente no limiar nao satura (estritamente maior): fila linear perfeita de t infinito satura com qualquer limiar. */
+    @Test
+    void filaLinearPerfeitaSaturaEFronteiraEEstrita() {
+        double[] st = new double[2];
+        List<double[]> linear = serie(0, 100, 64, t -> 3 * t);
+        assertEquals("SATURATED", DemandRecorder.classify(linear, 0, 100, 1e9, st));
+        assertTrue(st[1] > 1e9, "t enorme numa serie linear (se ~ 0)");
+        List<double[]> m = serie(0, 100, 64, t -> 0.05 * t + 2 * new java.util.Random((long) (t * 1000)).nextGaussian());
+        DemandRecorder.classify(m, 0, 100, 3.0, st);
+        assertEquals("NOT_SATURATED", DemandRecorder.classify(m, 0, 100, st[1], st), "t == limiar nao satura");
+    }
+
+    /** Fila ESTAVEL autocorrelacionada (rho = 0,9): o criterio quase nunca declara saturada (era ~37% com OLS direto a t>3; o limiar t=6 e o que o piloto deve CALIBRAR contra a taxa de falso positivo de fila estavel). */
+    @Test
+    void filaEstavelAutocorrelacionadaNaoSatura() {
+        java.util.Random r = new java.util.Random(42);
+        int falsos = 0;
+        int reps = 400;
+        double[] st = new double[2];
+        for (int k = 0; k < reps; k++) {
+            List<double[]> q = new ArrayList<>();
+            int fila = 0;
+            for (int i = 0; i < 600; i++) {
+                fila += (r.nextDouble() < 0.45 ? 1 : 0) - (r.nextDouble() < 0.5 ? 1 : 0);
+                fila = Math.max(fila, 0);
+                q.add(new double[] {i, fila});
+            }
+            if (DemandRecorder.classify(q, 0, 600, 6.0, st).equals("SATURATED")) {
+                falsos++;
+            }
+        }
+        assertTrue(falsos / (double) reps < 0.08, "falso SATURATED em fila estavel: " + falsos + "/" + reps);
+        // e uma fila que de fato cresce (deriva +0,2/amostra) e detectada
+        int verdadeiros = 0;
+        for (int k = 0; k < 100; k++) {
+            List<double[]> q = new ArrayList<>();
+            double fila = 0;
+            for (int i = 0; i < 600; i++) {
+                fila += (r.nextDouble() < 0.7 ? 1 : 0) - (r.nextDouble() < 0.5 ? 1 : 0);
+                q.add(new double[] {i, fila});
+            }
+            if (DemandRecorder.classify(q, 0, 600, 6.0, st).equals("SATURATED")) {
+                verdadeiros++;
+            }
+        }
+        assertTrue(verdadeiros >= 90, "fila crescente detectada: " + verdadeiros + "/100");
+    }
+
+    /** Bloco finalizado sem lista de tx: ConfRate, Theta e status ficam nao medidos (RM-09), nunca ConfRate = 0. */
+    @Test
+    void blocoSemListaDeTxDaConfRateNaoMedido(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        Simulator sim = new Simulator();
+        DemandRecorder rec = new DemandRecorder(poisson(sim, 1, 1.0), tmp.resolve("x").toString(), "PBFT", 1L, 0.0, 3.0);
+        rec.onFinalized(new jabs.ledgerdata.pbft.PBFTBlock(100, 1, 0.0, null, null), 5.0);
+        rec.write(100.0);
+        String[] h = Files.readAllLines(tmp.resolve("x-demanda.csv")).get(1).split(",");
+        String[] v = Files.readAllLines(tmp.resolve("x-demanda.csv")).get(2).split(",");
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        for (int i = 0; i < h.length; i++) {
+            m.put(h[i], v[i]);
+        }
+        assertEquals("-1.0", m.get("ConfRate_tx_per_s"));
+        assertEquals("-1.0", m.get("Theta_tx_per_s"));
+        assertEquals("NOT_MEASURED", m.get("ThetaStatus"));
+    }
+
+    /** 16 amostras em 2 instantes distintos nao bastam (daria t = +inf): nao medido. */
+    @Test
+    void amostrasEmPoucosInstantesNaoSaoMedidas() {
+        List<double[]> q = new ArrayList<>();
+        for (int i = 0; i < 16; i++) {
+            q.add(new double[] {i < 8 ? 60.0 : 90.0, i < 8 ? 5.0 : 9.0});
+        }
+        assertEquals("NOT_MEASURED", DemandRecorder.classify(q, 0, 100, 3.0, new double[2]));
+    }
+
+    // ------------------------------------------------------------------ S1b: Casper (MCO2) e Parlia (AMBIFY)
+
+    private static DemandFlags flagsEth(String proto, double rate, int batch, long gas) {
+        java.util.Map<String, String> m = new java.util.HashMap<>(Map.of("demand-regime", "poisson",
+                "demand-rate-tps", String.valueOf(rate), "demand-batch-max", String.valueOf(batch),
+                "demand-tx-bytes", "512", "demand-t0", "5", "demand-sat-t", "3", "demand-tx-gas", String.valueOf(gas)));
+        return DemandFlags.parse(m, List.of(proto));
+    }
+
+    @Test
+    void flagsDeGasSoParaCasperEParlia() {
+        java.util.Map<String, String> base = new java.util.HashMap<>(Map.of("demand-regime", "poisson", "demand-rate-tps", "10",
+                "demand-batch-max", "20", "demand-tx-bytes", "512", "demand-t0", "5", "demand-sat-t", "3"));
+        assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(base, List.of("MCO2")), "gas obrigatorio sem padrao");
+        assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(base, List.of("AMBIFY")));
+        java.util.Map<String, String> comGas = new java.util.HashMap<>(base);
+        comGas.put("demand-tx-gas", "21000");
+        assertTrue(DemandFlags.parse(comGas, List.of("MCO2")) != null);
+        assertTrue(DemandFlags.parse(comGas, List.of("AMBIFY")) != null);
+        assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(comGas, List.of("PBFT")), "gas so vale em MCO2/AMBIFY");
+        comGas.put("demand-tx-gas", "0");
+        assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(comGas, List.of("MCO2")));
+        assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(base, List.of("TREE")), "TREE/outros nao suportados");
+    }
+
+    private static void confereEth(Blocos b, int lMax, long gas) {
+        assertTrue(b.linhas.size() >= 2, "finalizou blocos: " + b.linhas.size());
+        boolean algumaTx = false;
+        for (int[] l : b.linhas) {
+            assertTrue(l[1] <= lMax, "no maximo L tx por bloco: " + l[1]);
+            assertTrue(l[2] == l[1] * S_TX, "soma dos tamanhos das tx = nTx * s_tx");
+            algumaTx |= l[1] > 0;
+        }
+        assertTrue(algumaTx, "a demanda chegou aos blocos");
+        assertTrue(b.todasComChegada, "toda tx de bloco veio da demanda (gerador antigo desligado)");
+        assertEquals(0, b.geracoesAntigas, "o gerador antigo de tx nao roda com demanda");
+        assertTrue(b.gasPorTx.stream().allMatch(g -> g == gas), "gas constante por tx");
+    }
+
+    @Test
+    void casperBlocoVemDaFilaEOGeradorAntigoNaoRoda() {
+        jabs.scenario.CasperEthereumNetworkScenario sc = new jabs.scenario.CasperEthereumNetworkScenario("d-casper", 3L, 800.0, 12.0, 4, 6, 20);
+        Blocos b = roda(sc, "MCO2", flagsEth("MCO2", 3.0, 25, 21000L), 0, 0);
+        confereEth(b, 25, 21000L);
+    }
+
+    @Test
+    void parliaBlocoVemDaFilaEOGeradorAntigoNaoRoda() {
+        jabs.scenario.ParliaBSCNetworkScenario sc = new jabs.scenario.ParliaBSCNetworkScenario("d-parlia", 1L, 90.0, 3.0, 3, 21, 4, 8);
+        Blocos b = roda(sc, "AMBIFY", flagsEth("AMBIFY", 5.0, 25, 21000L), 0, 0);
+        confereEth(b, 25, 21000L);
+    }
+
+    @Test
+    void loteQueEstouraOGasDoBlocoFalhaAlto() {
+        jabs.scenario.ParliaBSCNetworkScenario sc = new jabs.scenario.ParliaBSCNetworkScenario("d-parlia-gas", 1L, 90.0, 3.0, 3, 21, 4, 8);
+        // L=1000 tx x 21000 gas = 21M > 12,5M do bloco; a taxa enche a fila e o lote nao cabe
+        assertThrows(Exception.class, () -> roda(sc, "AMBIFY", flagsEth("AMBIFY", 2000.0, 1000, 21000L), 0, 0));
+    }
+
+    // ------------------------------------------------------------------ S1b, rodada 2
+
+    private static java.util.Map<String, String> demandaCsv(java.nio.file.Path dir) throws Exception {
+        java.nio.file.Path f;
+        try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(dir)) {
+            f = s.filter(p -> p.getFileName().toString().endsWith("-demanda.csv")).findFirst().orElseThrow();
+        }
+        List<String> l = Files.readAllLines(f).stream().filter(x -> !x.startsWith("#")).toList();
+        String[] h = l.get(0).split(",");
+        String[] v = l.get(1).split(",");
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        for (int i = 0; i < h.length; i++) {
+            m.put(h[i], v[i]);
+        }
+        return m;
+    }
+
+    private static String[] cliEth(String proto, java.nio.file.Path tmp, String dur, String... extra) {
+        List<String> a = new ArrayList<>(List.of("--protocols=" + proto, "--validators=10", "--trials=1", "--duration=" + dur,
+                "--seed=1", "--n-semantics=nodes", "--demand-regime=poisson", "--demand-rate-tps=3", "--demand-batch-max=25",
+                "--demand-tx-bytes=512", "--demand-sat-t=3", "--demand-t0=5", "--demand-tx-gas=21000",
+                "--output=" + tmp.resolve("o"), "--csv-out=" + tmp.resolve("o/r.csv")));
+        a.addAll(List.of(extra));
+        return a.toArray(new String[0]);
+    }
+
+    /** Pela CLI, MCO2 e AMBIFY ligam a demanda (a ligacao do MVPComparison), gravam o -demanda.csv e a contabilidade fecha. */
+    @Test
+    void casperEParliaPelaCliGravamDemandaEConservam(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        for (String[] caso : new String[][] {{"MCO2", "800"}, {"AMBIFY", "90"}}) {
+            java.nio.file.Path d = Files.createDirectories(tmp.resolve(caso[0]));
+            jabs.example.MVPComparison.main(cliEth(caso[0], d, caso[1]));
+            java.util.Map<String, String> m = demandaCsv(d);
+            long gerado = Long.parseLong(m.get("Generated"));
+            long tirado = Long.parseLong(m.get("Taken"));
+            long fila = (long) Double.parseDouble(m.get("Q_end"));
+            long confTotal = Long.parseLong(m.get("NConfTotal"));
+            assertTrue(gerado > 0 && tirado > 0 && confTotal > 0, caso[0] + " com demanda: " + m);
+            assertEquals(gerado, fila + tirado, caso[0] + ": gerado = fila final + tirado (conservacao)");
+            assertEquals(tirado - confTotal, Long.parseLong(m.get("TakenNotConfirmed")), caso[0]);
+            assertTrue(confTotal <= tirado, caso[0] + ": confirmadas <= tiradas");
+        }
+    }
+
+    /** Lote x gas acima do limite do bloco falha ANTES de rodar, pela CLI (antes era engolido pelo catch do cenario). */
+    @Test
+    void loteQueEstouraOGasFalhaNaCliAntesDeRodar(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) {
+        for (String proto : new String[] {"MCO2", "AMBIFY"}) {
+            assertThrows(IllegalArgumentException.class, () -> jabs.example.MVPComparison.main(
+                    cliEth(proto, tmp, "60", "--demand-batch-max=1000")), proto);
+        }
+        assertTrue(!Files.exists(tmp.resolve("o")), "nada gravado");
+    }
+
+    /** O limite no motor (defesa em profundidade): lote que o parse nao viu (fonte montada a mao) falha alto, sem engolir. */
+    @Test
+    void motorRecusaLoteQueEstouraOGas() {
+        jabs.scenario.ParliaBSCNetworkScenario sc = new jabs.scenario.ParliaBSCNetworkScenario("d-parlia-motor", 1L, 90.0, 3.0, 3, 21, 4, 8);
+        DemandSource<jabs.ledgerdata.ethereum.EthereumTx> src = DemandSource.poisson(sc.getSimulator(),
+                x -> new jabs.ledgerdata.ethereum.EthereumTx(512, 1_000_000L), 20, 1L, 2000.0);
+        src.start();
+        assertThrows(IllegalStateException.class, sc::run);
+    }
+
+    /** Finalizacao ANTES de t0: entra em NConfTotal (conservacao desde o inicio) e nao em NConf (janela). */
+    @Test
+    void finalizacaoAntesDeT0SoEntraNoTotal(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        Simulator sim = new Simulator();
+        DemandRecorder rec = new DemandRecorder(poisson(sim, 1, 1.0), tmp.resolve("x").toString(), "PBFT", 1L, 5.0, 3.0);
+        Set<PBFTTx> txs = new java.util.LinkedHashSet<>();
+        for (int i = 0; i < 3; i++) {
+            txs.add(new PBFTTx(S_TX, 32));
+        }
+        rec.onFinalized(new jabs.ledgerdata.pbft.PBFTBlockWithTx(1536, 1, 0.0, null, null, txs), 2.0); // antes de t0=5
+        rec.write(100.0);
+        List<String> l = Files.readAllLines(tmp.resolve("x-demanda.csv")).stream().filter(x -> !x.startsWith("#")).toList();
+        String[] h = l.get(0).split(",");
+        String[] v = l.get(1).split(",");
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        for (int i = 0; i < h.length; i++) {
+            m.put(h[i], v[i]);
+        }
+        assertEquals("0", m.get("NConf"), "fora da janela");
+        assertEquals("3", m.get("NConfTotal"), "dentro do total");
     }
 
     /** Pela linha de comando: grava o -demanda.csv; t0 fora da corrida falha antes de rodar; demanda em POS falha alto. */

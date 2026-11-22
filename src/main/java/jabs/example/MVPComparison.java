@@ -151,7 +151,7 @@ public class MVPComparison {
         // Initialize CSV file with header
         java.util.List<String> cbHeaderLines = joinLines(beyondLines, fixtureLines);
         initializeCSV(csvOut, nodesMode, sizingLines, joinLines(joinLines(attackLines(hotStuffAttack, hotStuffByzantineCount, attackCapableNames(protocolList)),
-                cbHeaderLines), pbftTtLines(protocolList)));
+                cbHeaderLines), pbftTtLines(protocolList, demand != null)));
         // HS-CB-fase2 (parte A): colunas ADITIVAS de C_B (soma da rede e estatisticas) so para HOTSTUFF/TENDERMINT, num
         // SEGUNDO arquivo (mvp-results-cb.csv, ao lado do mvp-results.csv). Sem esses protocolos o arquivo nem e criado:
         // a saida dos demais e byte a byte a de antes (mvp-results.csv nunca muda).
@@ -199,7 +199,7 @@ public class MVPComparison {
                             metrics.getAverageTrafficPerBlock(),
                             metrics.getAverageTransactionConfirmationLatency()
                         );
-                        if ("PBFT".equals(normalizeProtocol(protocol))) {
+                        if ("PBFT".equals(normalizeProtocol(protocol)) && demand == null) { // com demanda o Tt (finalizacao - chegada) e medido
                             acc.markTtNotMeasured(); // PBFT puro sem gerador de transacoes: Tt = -1, nunca zero
                         }
                         acc.addSelfDelivery(metrics.getAverageSelfDeliveryBytesPerBlock(),
@@ -212,17 +212,7 @@ public class MVPComparison {
                         System.out.println("      ✓ completed");
                     } catch (Exception e) {
                         System.out.println("      ✗ failed: " + e.getMessage());
-                        rethrowIfHotStuff(protocol, validators, runSeed, e);
-                        if ("PBFT".equals(normalizeProtocol(protocol))) {
-                            // PBFT puro e protocolo NOVO (sem comportamento legado a preservar): trial falho NAO vira linha de zeros
-                            throw new IllegalStateException("trial PBFT falhou (n=" + validators + ", seed=" + runSeed
-                                    + "): " + e.getMessage(), e);
-                        }
-                        if (!noAttack(hotStuffAttack) && isAttackCapable(protocol)) {
-                            // ataque uniforme: trial falho sob ataque nao vira linha de zeros nem media sobre menos trials
-                            throw new IllegalStateException("trial " + normalizeProtocol(protocol) + " sob ataque falhou (n="
-                                    + validators + ", seed=" + runSeed + "): " + e.getMessage(), e);
-                        }
+                        tratarFalhaDeTrial(protocol, validators, runSeed, e, hotStuffAttack);
                     }
                 }
                 
@@ -264,7 +254,7 @@ public class MVPComparison {
             "hs-individual-signature-size", "hs-aggregated-signature-size", "hs-aggregated-share-size",
             "hs-message-overhead", "hs-signature-mode", "hs-leader-policy", "hs-voter-encoding",
             "attack", "byzantine-count", "allow-fixture-mismatch", "allow-beyond-bft-threshold",
-            "demand-regime", "demand-rate-tps", "demand-batch-max", "demand-tx-bytes", "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t"};
+            "demand-regime", "demand-rate-tps", "demand-batch-max", "demand-tx-bytes", "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t", "demand-tx-gas"};
 
     /** ADR-0012: registro de carga do enlace ligado? Primitivos: o caminho desligado nao carrega classe nova. */
     private static boolean loadRecordOn = false;
@@ -826,8 +816,16 @@ public class MVPComparison {
 
     /** Linha '#' que declara Tt nao medido do PBFT puro; vazia (sem alocar) quando PBFT nao esta na lista. */
     static java.util.List<String> pbftTtLines(java.util.List<String> protocols) {
+        return pbftTtLines(protocols, false);
+    }
+
+    static java.util.List<String> pbftTtLines(java.util.List<String> protocols, boolean comDemanda) {
         for (String protocol : protocols) {
             if ("PBFT".equals(normalizeProtocol(protocol))) {
+                if (comDemanda) {
+                    return java.util.List.of("# PBFT: Tt medido (finalizacao - chegada da transacao, inclui a espera na fila da demanda; ADR-0013). "
+                            + "Nao entram no Tt as transacoes ainda na fila no fim da corrida nem as de bloco abandonado (censura a direita).");
+                }
                 return java.util.List.of("# PBFT: Tt_avg e Tt_std = -1 (NAO MEDIDO: o PBFT puro nao tem gerador de transacoes; nunca zero). "
                         + "Tb e Cb sao medidos; a soma da rede por altura esta em mvp-results-cb.csv.");
             }
@@ -910,6 +908,33 @@ public class MVPComparison {
         return java.util.List.of(new StringBuilder("# attack=").append(attack).append(" byzantine_count=").append(count)
                 .append(" (").append(protocolos).append("; sorteio RandomnessEngine dedicado (semente do trial ^ sal) em [0,n), nao o laco do ARQ; coluna n = validadores;")
                 .append(" particao, abrangencia e coordenacao PROVISORIAS: ADR-0015 Q28)").toString());
+    }
+
+    /**
+     * Decide o que fazer com um trial que falhou: relanca (falha alto) HotStuff, PBFT, qualquer protocolo COM DEMANDA (ADR-0013:
+     * nenhum trial falho vira linha de zeros) e protocolos sob ataque; so os demais legados seguem (a linha sai com zeros, como antes).
+     */
+    static void tratarFalhaDeTrial(String protocol, int validators, long runSeed, Exception e, ByzantineConfig.AttackType attack) {
+        rethrowIfHotStuff(protocol, validators, runSeed, e);
+        if (demand != null) {
+            throw new IllegalStateException("trial " + normalizeProtocol(protocol) + " com demanda falhou (n=" + validators
+                    + ", seed=" + runSeed + "): " + e.getMessage(), e);
+        }
+        if ("PBFT".equals(normalizeProtocol(protocol))) {
+            // PBFT puro e protocolo NOVO (sem comportamento legado a preservar): trial falho NAO vira linha de zeros
+            throw new IllegalStateException("trial PBFT falhou (n=" + validators + ", seed=" + runSeed
+                    + "): " + e.getMessage(), e);
+        }
+        if (!noAttack(attack) && isAttackCapable(protocol)) {
+            // ataque uniforme: trial falho sob ataque nao vira linha de zeros nem media sobre menos trials
+            throw new IllegalStateException("trial " + normalizeProtocol(protocol) + " sob ataque falhou (n="
+                    + validators + ", seed=" + runSeed + "): " + e.getMessage(), e);
+        }
+    }
+
+    /** So para teste: liga/desliga a demanda do MVPComparison sem passar pela CLI. */
+    static void setDemandParaTeste(jabs.demand.DemandFlags d) {
+        demand = d;
     }
 
     /** Liga o registro de carga neste cenario, se ligado por linha de comando. Desligado: retorna sem fazer nada. */
@@ -1630,6 +1655,9 @@ public class MVPComparison {
                     sizing[1]);
             scenario.addMetricsLogger(outputPath, metrics);
             attachLoadRecorder(scenario, "MCO2", seed, outputPath);
+            if (demand != null) {
+                demand.attach(scenario, "MCO2", seed, 0, 0, outputPath);
+            }
             System.out.println("Running MCO2 scenario (" + numStakeholders + " nodes) ...");
             scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();
@@ -1637,6 +1665,9 @@ public class MVPComparison {
             metrics = scenario.getMetrics();
             printScenarioFinilizedMetrics(metrics);
         } catch (Exception e) {
+            if (demand != null) { // com demanda uma falha NAO vira linha de aparencia valida (ADR-0013: falha alto)
+                throw (e instanceof RuntimeException) ? (RuntimeException) e : new IllegalStateException(e);
+            }
             System.out.println("⚠️  MCO2 simulation failed: " + e.getMessage());
             e.printStackTrace();
         }
@@ -1690,6 +1721,9 @@ public class MVPComparison {
                     sizing[1]);
             scenario.addMetricsLogger(outputPath, metrics);
             attachLoadRecorder(scenario, "AMBIFY", seed, outputPath);
+            if (demand != null) {
+                demand.attach(scenario, "AMBIFY", seed, 0, 0, outputPath);
+            }
             System.out.println("Running Ambify (Parlia) scenario (" + numStakeholders + " nodes) ...");
             scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();
@@ -1697,6 +1731,9 @@ public class MVPComparison {
             metrics = scenario.getMetrics();
             printScenarioFinilizedMetrics(metrics);
         } catch (Exception e) {
+            if (demand != null) { // com demanda uma falha NAO vira linha de aparencia valida (ADR-0013: falha alto)
+                throw (e instanceof RuntimeException) ? (RuntimeException) e : new IllegalStateException(e);
+            }
             System.out.println("⚠️  Ambify simulation failed: " + e.getMessage());
             e.printStackTrace();
         }

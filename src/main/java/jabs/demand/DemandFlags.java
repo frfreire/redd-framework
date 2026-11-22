@@ -10,13 +10,13 @@ import java.util.Map;
 /**
  * Flags da demanda (ADR-0013), todas opcionais em bloco: nenhuma {@code --demand-*} = sem demanda (saida de sempre).
  * Com {@code --demand-regime} (poisson|mmpp2) sao obrigatorias, sem padrao: {@code --demand-rate-tps} (taxa media, tx/s),
- * {@code --demand-batch-max} (L; so PBFT, HotStuff/Tendermint usam o lote do proprio config) e {@code --demand-tx-bytes}
- * (s_tx; so PBFT, os outros usam o tx-size do config). MMPP-2 exige tambem {@code --demand-mmpp-eta},
+ * {@code --demand-batch-max} (L) e {@code --demand-tx-bytes} (s_tx): obrigatorias com PBFT; em HotStuff/Tendermint
+ * o lote e o s_tx vem do config ({@code --hs-*}/{@code --tm-*}) e a flag, se dada, tem de COINCIDIR (senao falha alto). MMPP-2 exige tambem {@code --demand-mmpp-eta},
  * {@code --demand-window-s} e {@code --demand-period-s}. Suporta PBFT, HOTSTUFF e TENDERMINT (Casper e Parlia: S1b).
  */
 public final class DemandFlags {
     public static final String[] FLAGS = {"demand-regime", "demand-rate-tps", "demand-batch-max", "demand-tx-bytes",
-            "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t"};
+            "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t", "demand-tx-gas"};
 
     private final boolean mmpp;
     private final double rate;
@@ -27,9 +27,11 @@ public final class DemandFlags {
     private final double periodS;
     private final double t0;
     private final double satT;
+    private final long txGas;
 
     private DemandFlags(boolean mmpp, double rate, int batchMax, int txBytes, double eta, double windowS, double periodS,
-                        double t0, double satT) {
+                        double t0, double satT, long txGas) {
+        this.txGas = txGas;
         this.t0 = t0;
         this.satT = satT;
         this.mmpp = mmpp;
@@ -55,15 +57,26 @@ public final class DemandFlags {
             throw new IllegalArgumentException("--demand-regime deve ser poisson ou mmpp2: '" + regime + "'");
         }
         for (String p : protocols) {
-            if (!p.equals("PBFT") && !p.equals("HOTSTUFF") && !p.equals("TENDERMINT")) {
-                throw new IllegalArgumentException("--demand-regime ainda nao suporta o protocolo " + p
-                        + " (so PBFT, HOTSTUFF e TENDERMINT)");
+            if (!p.equals("PBFT") && !p.equals("HOTSTUFF") && !p.equals("TENDERMINT") && !p.equals("MCO2")
+                    && !p.equals("AMBIFY")) {
+                throw new IllegalArgumentException("--demand-regime nao suporta o protocolo " + p
+                        + " (so PBFT, HOTSTUFF, TENDERMINT, MCO2 = Casper FFG e AMBIFY = Parlia)");
             }
         }
         boolean mmpp = regime.equals("mmpp2");
         double rate = dbl(cli, "demand-rate-tps");
-        int batch = (int) lng(cli, "demand-batch-max");
-        int txBytes = protocols.contains("PBFT") ? (int) lng(cli, "demand-tx-bytes") : 0;
+        boolean eth = protocols.contains("MCO2") || protocols.contains("AMBIFY");
+        boolean pbft = protocols.contains("PBFT") || eth; // lote e s_tx vem das flags (nao ha config proprio)
+        long gas = eth ? lng(cli, "demand-tx-gas") : -1; // gas constante por tx (Q35), sem padrao
+        if (!eth && cli.containsKey("demand-tx-gas")) {
+            throw new IllegalArgumentException("--demand-tx-gas so vale com MCO2 ou AMBIFY");
+        }
+        if (eth && gas < 1) {
+            throw new IllegalArgumentException("--demand-tx-gas deve ser >= 1: " + gas);
+        }
+        // HS/TM usam o lote e o tx-size do proprio config: a flag so e obrigatoria com PBFT e, se dada, tem de coincidir
+        int batch = (pbft || cli.containsKey("demand-batch-max")) ? Math.toIntExact(lng(cli, "demand-batch-max")) : -1;
+        int txBytes = (pbft || cli.containsKey("demand-tx-bytes")) ? Math.toIntExact(lng(cli, "demand-tx-bytes")) : -1;
         if (!mmpp) {
             for (String f : new String[] {"demand-mmpp-eta", "demand-window-s", "demand-period-s"}) {
                 if (cli.containsKey(f)) {
@@ -77,15 +90,20 @@ public final class DemandFlags {
         if (mmpp && (!(eta > 0 && eta < 1) || !(w > 0) || !(per > w))) {
             throw new IllegalArgumentException("mmpp2 exige 0<eta<1 e 0<window-s<period-s");
         }
-        if (!(rate > 0) || Double.isInfinite(rate) || batch < 1 || (protocols.contains("PBFT") && txBytes < 1)) {
+        if (!(rate > 0) || Double.isInfinite(rate) || (batch != -1 && batch < 1) || (txBytes != -1 && txBytes < 1)) {
             throw new IllegalArgumentException("--demand-rate-tps > 0, --demand-batch-max >= 1 e --demand-tx-bytes >= 1");
+        }
+        if (eth && (double) batch * gas > jabs.network.node.nodes.ethereum.EthereumMinerNode.maximumBlockGas()) {
+            throw new IllegalArgumentException("--demand-batch-max=" + batch + " x --demand-tx-gas=" + gas + " = "
+                    + ((double) batch * gas) + " excede o limite de gas do bloco ("
+                    + jabs.network.node.nodes.ethereum.EthereumMinerNode.maximumBlockGas() + ")");
         }
         double t0 = dbl(cli, "demand-t0");
         double satT = dbl(cli, "demand-sat-t");
         if (!(t0 >= 0) || Double.isInfinite(t0) || !(satT > 0) || Double.isInfinite(satT)) {
             throw new IllegalArgumentException("--demand-t0 >= 0 e --demand-sat-t > 0 (finitos)");
         }
-        return new DemandFlags(mmpp, rate, batch, txBytes, eta, w, per, t0, satT);
+        return new DemandFlags(mmpp, rate, batch, txBytes, eta, w, per, t0, satT, gas);
     }
 
     /**
@@ -115,10 +133,16 @@ public final class DemandFlags {
             case "PBFT":
                 src = build(sim, x -> new PBFTTx(txBytes, 32), batchMax, s);
                 break;
+            case "MCO2":
+            case "AMBIFY":
+                src = build(sim, x -> new jabs.ledgerdata.ethereum.EthereumTx(txBytes, txGas), batchMax, s);
+                break;
             case "HOTSTUFF":
+                coincide(protocol, cfgTxBytes, cfgBatchMax);
                 src = build(sim, x -> TransactionFactory.sampleHotStuffTransaction(cfgTxBytes), cfgBatchMax, s);
                 break;
             case "TENDERMINT":
+                coincide(protocol, cfgTxBytes, cfgBatchMax);
                 src = build(sim, x -> TransactionFactory.sampleTendermintTransaction(cfgTxBytes), cfgBatchMax, s);
                 break;
             default:
@@ -126,6 +150,18 @@ public final class DemandFlags {
         }
         src.start();
         return src;
+    }
+
+    /** HS/TM usam o lote e o s_tx do config; flag de demanda dada e diferente seria ignorada em silencio: falha alto. */
+    private void coincide(String protocol, int cfgTxBytes, int cfgBatchMax) {
+        if (batchMax != -1 && batchMax != cfgBatchMax) {
+            throw new IllegalArgumentException("--demand-batch-max=" + batchMax + " difere do lote do config de " + protocol
+                    + " (" + cfgBatchMax + "): em " + protocol + " o lote vem de --hs-batch-size/--tm-batch-size");
+        }
+        if (txBytes != -1 && txBytes != cfgTxBytes) {
+            throw new IllegalArgumentException("--demand-tx-bytes=" + txBytes + " difere do tx-size do config de " + protocol
+                    + " (" + cfgTxBytes + ")");
+        }
     }
 
     private <T extends jabs.ledgerdata.Tx<T>> DemandSource<T> build(Simulator sim, java.util.function.IntFunction<T> f,
