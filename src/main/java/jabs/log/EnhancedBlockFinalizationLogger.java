@@ -312,7 +312,9 @@ public class EnhancedBlockFinalizationLogger extends AbstractCSVLogger {
                     confirmedTransactionIds.add(txId);
                     
                     // Collect Metric 3: Transaction confirmation latency (Tt)
-                    Double submissionTime = transactionRegistry.getSubmissionTime(registryKey);
+                    Double submissionTime = registryKey instanceof ArrivalTime
+                            ? Double.valueOf(((ArrivalTime) registryKey).time)
+                            : transactionRegistry.getSubmissionTime(registryKey);
                     if (submissionTime != null) {
                         // If we registered the submission time, use it
                         double confirmationLatency = finalizationTimestamp - submissionTime;
@@ -537,8 +539,21 @@ public class EnhancedBlockFinalizationLogger extends AbstractCSVLogger {
     }
 
     /** Acrescenta {@code tx} ao mapa com o id sequencial desta simulacao (ou, se nao for {@link Tx}, a chave original). */
+    /** Chave de registro que ja carrega o instante de submissao (tx da demanda). */
+    private static final class ArrivalTime {
+        final double time;
+
+        ArrivalTime(double time) {
+            this.time = time;
+        }
+    }
+
     private void addTx(Map<Object, Object> txIds, Object tx) {
         Object original = getTxId(tx);
+        if (tx instanceof Tx && !Double.isNaN(((Tx<?>) tx).getArrivalTime())) {
+            // demanda (ADR-0013): a chegada vem na propria tx; nao passa por mapa indexado por Hash (sem hashCode)
+            original = new ArrivalTime(((Tx<?>) tx).getArrivalTime());
+        }
         if (tx instanceof Tx) {
             txIds.put(txSequencer.idOf((Tx<?>) tx), original);
         } else {

@@ -654,8 +654,8 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
         String phase = prePrepare ? "PRE_PREPARE" : "COMMIT";
         java.util.List<Node> neighbors = this.peerBlockchainNode.getP2pConnections().getNeighbors();
         int half = requireEquivocationSplit(neighbors, phase);
-        PBFTBlock a = BlockFactory.samplePBFTBlockWithTx(peerBlockchainNode.getSimulator(), peerBlockchainNode.getNetwork().getRandom(), (PBFTNode) this.peerBlockchainNode, (PBFTBlock) block, 50);
-        PBFTBlock b = BlockFactory.samplePBFTBlockWithTx(peerBlockchainNode.getSimulator(), peerBlockchainNode.getNetwork().getRandom(), (PBFTNode) this.peerBlockchainNode, (PBFTBlock) block, 50);
+        PBFTBlock a = proposalBlock((PBFTBlock) block);
+        PBFTBlock b = conflictingProposalBlock((PBFTBlock) block, a);
         for (int i = 0; i < neighbors.size(); i++) {
             Node nb = neighbors.get(i);
             B chosen = (B) ((i < half) ? a : b);
@@ -840,13 +840,38 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
             this.peerBlockchainNode.broadcastMessage(
                     new VoteMessage(
                             new PBFTPrePrepareVote<>(this.peerBlockchainNode,
-                                    BlockFactory.samplePBFTBlockWithTx(peerBlockchainNode.getSimulator(),
-                                            peerBlockchainNode.getNetwork().getRandom(),
-                                            (PBFTNode) this.peerBlockchainNode, (PBFTBlock) parent, 50)
+                                    proposalBlock((PBFTBlock) parent)
                             , messageOverheadBytes, signatureSizeBytes)
                     )
             );
         }
+    }
+
+    /**
+     * Bloco proposto. Sem fonte de demanda no simulador: o de sempre (50 tx, tamanho sorteado). Com fonte (ADR-0013):
+     * ate L transacoes da fila, tamanho = soma dos tamanhos (pode ser vazio; o ritmo e o do protocolo).
+     */
+    @SuppressWarnings("unchecked")
+    private PBFTBlock proposalBlock(PBFTBlock parent) {
+        jabs.demand.DemandSource<?> src = peerBlockchainNode.getSimulator().getDemandSource();
+        if (src == null) {
+            return BlockFactory.samplePBFTBlockWithTx(peerBlockchainNode.getSimulator(),
+                    peerBlockchainNode.getNetwork().getRandom(), (PBFTNode) this.peerBlockchainNode, parent, 50);
+        }
+        return BlockFactory.samplePBFTBlockFromQueue(peerBlockchainNode.getSimulator(),
+                (PBFTNode) this.peerBlockchainNode, parent,
+                (java.util.Set<jabs.ledgerdata.pbft.PBFTTx>) src.take(src.getBatchMax()));
+    }
+
+    /** Bloco conflitante da equivocacao: o de sempre; com demanda, MESMO tamanho do real e sem transacoes (nao drena a fila). */
+    private PBFTBlock conflictingProposalBlock(PBFTBlock parent, PBFTBlock real) {
+        if (peerBlockchainNode.getSimulator().getDemandSource() == null) {
+            return BlockFactory.samplePBFTBlockWithTx(peerBlockchainNode.getSimulator(),
+                    peerBlockchainNode.getNetwork().getRandom(), (PBFTNode) this.peerBlockchainNode, parent, 50);
+        }
+        return new jabs.ledgerdata.pbft.PBFTBlockWithTx(real.getSize(), parent.getHeight() + 1,
+                peerBlockchainNode.getSimulator().getSimulationTime(), (PBFTNode) this.peerBlockchainNode, parent,
+                new java.util.HashSet<>());
     }
 
     public int getNumAllParticipants() {
