@@ -264,7 +264,7 @@ public class MVPComparison {
             "hs-individual-signature-size", "hs-aggregated-signature-size", "hs-aggregated-share-size",
             "hs-message-overhead", "hs-signature-mode", "hs-leader-policy", "hs-voter-encoding",
             "attack", "byzantine-count", "allow-fixture-mismatch", "allow-beyond-bft-threshold",
-            "demand-regime", "demand-rate-tps", "demand-batch-max", "demand-tx-bytes", "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t"};
+            "demand-regime", "demand-rate-tps", "demand-batch-max", "demand-tx-bytes", "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t", "demand-tx-gas"};
 
     /** ADR-0012: registro de carga do enlace ligado? Primitivos: o caminho desligado nao carrega classe nova. */
     private static boolean loadRecordOn = false;
@@ -1638,6 +1638,9 @@ public class MVPComparison {
                     sizing[1]);
             scenario.addMetricsLogger(outputPath, metrics);
             attachLoadRecorder(scenario, "MCO2", seed, outputPath);
+            if (demand != null) {
+                demand.attach(scenario, "MCO2", seed, 0, 0, outputPath);
+            }
             System.out.println("Running MCO2 scenario (" + numStakeholders + " nodes) ...");
             scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();
@@ -1698,6 +1701,9 @@ public class MVPComparison {
                     sizing[1]);
             scenario.addMetricsLogger(outputPath, metrics);
             attachLoadRecorder(scenario, "AMBIFY", seed, outputPath);
+            if (demand != null) {
+                demand.attach(scenario, "AMBIFY", seed, 0, 0, outputPath);
+            }
             System.out.println("Running Ambify (Parlia) scenario (" + numStakeholders + " nodes) ...");
             scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();
