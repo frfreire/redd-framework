@@ -102,4 +102,42 @@ class NodeBandwidthFlagTest {
         }
         assertEquals(11, total, "pontos de populateNetwork nos cenarios; mudou? atualize este teste conscientemente");
     }
+
+    /** Roda o ByzantineSweep (VOTING, n=10, f=0, 1 trial) e devolve o CSV sem as linhas '#'. */
+    private static String rodaSweep(Path out, String... extra) throws Exception {
+        java.util.List<String> a = new java.util.ArrayList<>(java.util.List.of("--type=VOTING", "--pbft-max-future-horizon=1000",
+                "--pbft-leader-policy=ROTATING", "--validators=10", "--max-byz=0", "--trials=1", "--duration=40",
+                "--attack=EQUIVOCATION", "--seed=1", "--max-pdv-pct=0.5", "--out=" + out));
+        a.addAll(java.util.List.of(extra));
+        ByzantineSweep.run(a.toArray(new String[0]));
+        return String.join(System.lineSeparator(), Files.readAllLines(out).stream().filter(l -> !l.startsWith("#")).toList());
+    }
+
+    /** Fim a fim no ByzantineSweep: o valor valido da flag CHEGA ao cenario (mata "o sweep ignora a flag"). */
+    @Test
+    void flagChegaAoCenarioDoByzantineSweep(@TempDir Path tmp) throws Exception {
+        String sem = rodaSweep(tmp.resolve("a").resolve("s.csv"));
+        String cem = rodaSweep(tmp.resolve("b").resolve("s.csv"), "--node-bandwidth-mbps=100");
+        String lenta = rodaSweep(tmp.resolve("c").resolve("s.csv"), "--node-bandwidth-mbps=10");
+        org.junit.jupiter.api.Assertions.assertEquals(sem, cem, "100 Mbps explicito == banda da LAN");
+        org.junit.jupiter.api.Assertions.assertNotEquals(sem, lenta, "10 Mbps tem de mudar o resultado do sweep");
+    }
+
+    /** A flag e conhecida nos dois mains: nenhum aviso de 'flag desconhecida' no stderr. */
+    @Test
+    void flagEConhecidaNosDoisMains() {
+        java.io.PrintStream err = System.err;
+        java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+        System.setErr(new java.io.PrintStream(buf, true, java.nio.charset.StandardCharsets.UTF_8));
+        try {
+            MVPComparison.parseArgs(new String[] {"--node-bandwidth-mbps=5"});
+            ByzantineSweep.parseArgs(new String[] {"--node-bandwidth-mbps=5"});
+            MVPComparison.parseArgs(new String[] {"--flag-que-nao-existe=5"}); // controle: o aviso existe de fato
+        } finally {
+            System.setErr(err);
+        }
+        String saida = buf.toString(java.nio.charset.StandardCharsets.UTF_8);
+        assertFalse(saida.contains("flag desconhecida '--node-bandwidth-mbps'"), saida);
+        org.junit.jupiter.api.Assertions.assertTrue(saida.contains("flag-que-nao-existe"), "controle: " + saida);
+    }
 }
