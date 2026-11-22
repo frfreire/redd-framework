@@ -109,11 +109,6 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
         COMMITTING
     }
 
-    /**
-     * @param maxFutureHorizon teto de retencao: bloco a mais de {@code maxFutureHorizon} alturas a frente da cabeca da
-     *                         cadeia deste no tem o voto descartado sem guardar e seus bytes vao a um contador agregado
-     *                         (paridade com o {@code maxFutureViewHorizon} do HotStuff). {@code > 0}, sem padrao.
-     */
     /** Legado, SO PARA TESTES: assinatura 0 e overhead 10 B. */
     @Deprecated
     public PBFT(LocalBlockTree<B> localBlockTree, int numAllParticipants, long maxFutureHorizon,
@@ -123,6 +118,9 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
     }
 
     /**
+     * @param maxFutureHorizon     teto de retencao: bloco a mais de {@code maxFutureHorizon} alturas a frente da cabeca da
+     *                             cadeia deste no tem o voto descartado sem guardar e seus bytes vao a um contador agregado
+     *                             (paridade com o {@code maxFutureViewHorizon} do HotStuff). {@code > 0}, sem padrao.
      * @param signatureSizeBytes   assinatura de cada voto e da proposta (ADR-0015 Q2-C), {@code >= 0}
      * @param messageOverheadBytes overhead de cabecalho de cada mensagem (ADR-0015 Q3-A), {@code >= 0}
      */
