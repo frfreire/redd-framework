@@ -170,6 +170,46 @@ class RegistroLigadoNaoRegressaoTest {
         System.out.println("[reprodutibilidade] flags=" + FLAGS_HASH + " hashCode_efetivo=" + efetivo + " java=" + versao);
     }
 
+    /** Linhas do arquivo sem o fim de linha; o conteudo de uma linha de dados nao tem aspas nem virgula interna. */
+    private static List<String> linhas(byte[] b) {
+        return new String(b, StandardCharsets.UTF_8).lines().collect(Collectors.toList());
+    }
+
+    /**
+     * RM-08 refinado por RM-02: ligado so ACRESCENTA. Comentarios: o do ligado comeca pelo do desligado (acrescenta texto);
+     * cabecalho e linhas de dados: o ligado e o desligado mais exatamente dois campos finais; o cabecalho nomeia
+     * {@code CnodeSentMax_B,CnodeSentMaxNodeID} e as linhas de dados trazem dois inteiros (-1,-1 = protocolo sem atribuicao).
+     */
+    private static void exigeSoAcrescentouColunasCnode(String caso, byte[] off, byte[] on) {
+        List<String> lo = linhas(off);
+        List<String> ln = linhas(on);
+        assertEquals(lo.size(), ln.size(), caso + ": mesmo numero de linhas no -t0.csv");
+        boolean cabecalhoVisto = false;
+        for (int i = 0; i < lo.size(); i++) {
+            String a = lo.get(i);
+            String b = ln.get(i);
+            if (a.startsWith("#")) {
+                assertTrue(b.startsWith(a), caso + ": comentario do -t0.csv ligado deve comecar pelo do desligado (linha " + i + ")");
+                continue;
+            }
+            int k = b.lastIndexOf(',');
+            int k2 = b.lastIndexOf(',', k - 1);
+            assertTrue(k > 0 && k2 > 0, caso + ": linha sem os 2 campos novos: " + b);
+            assertEquals(a, b.substring(0, k2), caso + ": o prefixo existente da linha " + i + " mudou");
+            String novos = b.substring(k2 + 1);
+            if (!cabecalhoVisto) {
+                cabecalhoVisto = true;
+                assertEquals("CnodeSentMax_B,CnodeSentMaxNodeID", novos, caso + ": cabecalho");
+            } else {
+                String[] v = novos.split(",");
+                assertEquals(2, v.length, caso + ": " + novos);
+                Long.parseLong(v[0]);
+                Integer.parseInt(v[1]);
+            }
+        }
+        assertTrue(cabecalhoVisto, caso + ": nenhum cabecalho no -t0.csv");
+    }
+
     @Test
     void ligadoSoAcrescentaArquivosEMantemOsExistentesIdenticosComHashConstante() throws Exception {
         String[][] casos = {{"AMBIFY", "10"}, {"MCO2", "10"}, {"ARQ", "7"}};
@@ -187,6 +227,12 @@ class RegistroLigadoNaoRegressaoTest {
             }
             for (Map.Entry<String, byte[]> e : fo.entrySet()) {
                 assertTrue(fl.containsKey(e.getKey()), c[0] + ": o ligado perdeu " + e.getKey());
+                if (e.getKey().endsWith("-t0.csv")) {
+                    // ADR-0012 RM-02 (registro-theta-u-cnode): o -t0.csv LIGADO = o desligado + 2 colunas NO FIM
+                    // (CnodeSentMax_B, CnodeSentMaxNodeID); nada existente muda de posicao nem de valor.
+                    exigeSoAcrescentouColunasCnode(c[0], e.getValue(), fl.get(e.getKey()));
+                    continue;
+                }
                 assertTrue(Arrays.equals(e.getValue(), fl.get(e.getKey())),
                         c[0] + ": " + e.getKey() + " difere entre desligado e ligado (RM-08)");
             }

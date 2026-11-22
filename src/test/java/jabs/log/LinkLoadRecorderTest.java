@@ -406,7 +406,9 @@ class LinkLoadRecorderTest {
         assertEquals(List.of("Seed", "SimulatorVersion", "Protocol", "n", "WindowStart_s", "WindowEnd_s",
                 "ConfRate_tx_per_s", "Theta_tx_per_s", "ThetaStatus", "U_run_max", "U_run_argmaxNodeID",
                 "U_block_max", "SentTotal_B", "RecvTotal_B", "DroppedAtDest_B", "DroppedSenderDown_B",
-                "ResidualBytes_B", "UnattributedSent_B", "InFlightAtT0_B"), new ArrayList<>(m.keySet()));
+                "ResidualBytes_B", "UnattributedSent_B", "InFlightAtT0_B", "SelfSent_B"), new ArrayList<>(m.keySet()));
+        assertEquals("0", m.get("SelfSent_B"), "ninguem enviou a si mesmo nesta cena");
+        assertEquals("0", n2.get("SelfSentBytes"));
         assertEquals("-1", m.get("ConfRate_tx_per_s"));
         assertEquals("-1", m.get("Theta_tx_per_s"));
         assertEquals("NOT_MEASURED", m.get("ThetaStatus"));
