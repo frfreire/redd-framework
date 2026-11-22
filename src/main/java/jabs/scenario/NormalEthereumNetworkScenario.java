@@ -29,6 +29,7 @@ public class NormalEthereumNetworkScenario extends AbstractScenario {
         EthereumGlobalProofOfWorkNetwork<?> ethereumNetwork = new EthereumGlobalProofOfWorkNetwork<>(randomnessEngine,
                 new EthereumProofOfWorkGlobalNetworkStats6Regions(randomnessEngine));
         this.network = ethereumNetwork;
+        applyUniformBandwidth(ethereumNetwork);
         ethereumNetwork.populateNetwork(simulator,
                 new GhostProtocolConfig(EthereumBlock.generateGenesisBlock(ETHEREUM_DIFFICULTY_2022),
                         this.averageBlockInterval));

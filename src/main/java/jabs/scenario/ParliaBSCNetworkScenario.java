@@ -63,6 +63,7 @@ public class ParliaBSCNetworkScenario extends AbstractScenario {
                 turnLength,
                 epochLength);
         this.network = parliaNetwork;
+        applyUniformBandwidth(parliaNetwork);
         parliaNetwork.populateNetwork(simulator, this.numOfMiners, this.numOfStakeholders,
                 new ChainBasedConsensusConfig(
                         EthereumBlock.generateGenesisBlock(ETHEREUM_DIFFICULTY_2022),
