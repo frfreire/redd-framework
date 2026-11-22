@@ -185,6 +185,85 @@ class PBFTTamanhosTest {
         assertTrue(!a.equals(csvSweep("sd", 0, 11)), "sweep VOTING: o overhead tambem chega (1 B a mais muda o resultado)");
     }
 
+    // ------------------------------------------------------------------ tamanho de voto sob ataque (os 8 sites de criacao)
+
+    /** Confere o TAMANHO de todo pacote de voto PBFT em transito contra hash-ou-bloco + overhead + assinatura. */
+    private static final class TamanhoDeVotos extends jabs.log.AbstractLogger {
+        final int overhead;
+        final int assinatura;
+        final java.util.Set<Integer> bizantinos;
+        final int[] total = new int[3];
+        final int[] doBizantino = new int[3];
+        final java.util.List<String> erros = new java.util.ArrayList<>();
+
+        TamanhoDeVotos(int overhead, int assinatura, java.util.Set<Integer> bizantinos) {
+            this.overhead = overhead;
+            this.assinatura = assinatura;
+            this.bizantinos = bizantinos;
+        }
+
+        @Override public void initialLog() { }
+
+        @Override
+        public void logBeforeEachEvent(jabs.simulator.event.Event event) {
+            if (event instanceof jabs.simulator.event.PacketDeliveryEvent pd
+                    && pd.packet.getMessage() instanceof jabs.network.message.VoteMessage vm
+                    && vm.getVote() instanceof jabs.ledgerdata.pbft.PBFTBlockVote<?> bv) {
+                int tipo = bv.getVoteType().ordinal();
+                int base = bv.getVoteType() == jabs.ledgerdata.pbft.PBFTBlockVote.VoteType.PRE_PREPARE
+                        ? bv.getBlock().getSize() : PBFTBlock.PBFT_BLOCK_HASH_SIZE;
+                total[tipo]++;
+                if (bizantinos.contains(pd.packet.getFrom().getNodeID())) {
+                    doBizantino[tipo]++;
+                }
+                if (pd.packet.getSize() != base + overhead + assinatura) {
+                    erros.add(bv.getVoteType() + " de " + pd.packet.getFrom().getNodeID() + ": tamanho " + pd.packet.getSize()
+                            + " != " + (base + overhead + assinatura));
+                }
+            }
+        }
+
+        @Override public void logAfterEachEvent(jabs.simulator.event.Event event) { }
+
+        @Override public void finalLog() { }
+    }
+
+    /**
+     * Sob ataque o PBFT cria votos em sites proprios (PRE_PREPARE, PREPARE e COMMIT equivocados; dois COMMIT do DOUBLE_SIGN).
+     * Todo pacote de voto, inclusive os do bizantino, tem de ter hash-ou-bloco + overhead + assinatura com assinatura > 0: um site
+     * que esqueca a assinatura aparece como tamanho errado. Cada caminho precisa ter SIDO exercido (contagem do bizantino).
+     */
+    @Test
+    void votosSobAtaqueTemOTamanhoCertoEmTodosOsSites() {
+        Object[][] casos = {
+                {"EQUIVOCATION", java.util.Set.of(1, 2), new int[] {1, 2}},       // PREPARE e COMMIT equivocados
+                {"EQUIVOCATION", java.util.Set.of(0, 1), new int[] {0}},          // lider estavel (no 0) equivoca o PRE_PREPARE
+                {"DOUBLE_SIGN", java.util.Set.of(1, 2), new int[] {2}},           // dois COMMIT conflitantes
+        };
+        for (Object[] caso : casos) {
+            String ataque = (String) caso[0];
+            @SuppressWarnings("unchecked")
+            java.util.Set<Integer> byz = (java.util.Set<Integer>) caso[1];
+            jabs.config.ByzantineConfig cfg = new jabs.config.ByzantineConfig(7, byz, ataque, 1L);
+            jabs.scenario.ArqReddVotingScenario s = new jabs.scenario.ArqReddVotingScenario("ataque-" + ataque, 1L, 7, 30.0, cfg);
+            s.setMaxFutureHorizon(1000L);
+            s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.STABLE);
+            s.setPbftSignatureSizeBytes(64);
+            s.setPbftMessageOverheadBytes(10);
+            TamanhoDeVotos v = new TamanhoDeVotos(10, 64, byz);
+            s.AddNewLogger(v);
+            try {
+                s.run();
+            } catch (IOException e) {
+                throw new AssertionError(e);
+            }
+            assertTrue(v.erros.isEmpty(), ataque + " " + byz + ": votos com tamanho errado: " + v.erros.subList(0, Math.min(5, v.erros.size())));
+            for (int tipo : (int[]) caso[2]) {
+                assertTrue(v.doBizantino[tipo] > 0, ataque + " " + byz + ": o bizantino nao enviou voto do tipo " + tipo + " (caminho nao exercido)");
+            }
+        }
+    }
+
     // ------------------------------------------------------------------ nenhum caminho de producao usa o legado
 
     private static int fechaParenteses(String s, int abre) {
@@ -214,12 +293,10 @@ class PBFTTamanhosTest {
                 while (m.find()) {
                     int abre = m.end() - 1;
                     String args = fonte.substring(abre, fechaParenteses(fonte, abre));
-                    String linhaAntes = fonte.substring(Math.max(0, m.start() - 160), m.start());
-                    if (linhaAntes.contains("@Deprecated") || fonte.substring(Math.max(0, m.start() - 12), m.start()).contains("this(")) {
-                        continue;
-                    }
                     usos++;
-                    assertTrue(args.contains("Bytes"), f + ": " + m.group(0) + " sem os tamanhos explicitos: " + args.replaceAll("\\s+", " "));
+                    String a = args.replaceAll("\\s+", " ").toLowerCase();
+                    assertTrue(a.contains("signature") && a.contains("overhead"),
+                            f + ": " + m.group(0) + " sem a assinatura E o overhead pelo nome: " + a);
                 }
             }
         }
