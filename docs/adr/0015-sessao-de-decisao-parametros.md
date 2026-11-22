@@ -1,6 +1,6 @@
 # ADR-0015: Sessão de decisão dos parâmetros "a definir com o humano" (tabela única)
 
-- **Estado:** Proposto
+- **Estado:** Aceito (22/11/2026, decisão do humano: **método aceito; valores numéricos no pré-registro**, que os calcula por regra a partir do piloto; ver `.experimento/entrada-decisoes-2026-11-22.yaml` e `docs/plano-execucao-e1e2.md`). Antes: Proposto.
 - **Data:** 2026-11-09
 - **Decisores:** (humanos). Este ADR **não decide nada**: prepara a decisão.
 - **Trava:** a bateria de produção e o pré-registro só iniciam com os parâmetros da Seção A (instrumento) decididos e registrados em ADR próprio ou em acréscimo a este (ADR-0010: "fixar em dois momentos", instrumento antes do piloto).
@@ -1233,3 +1233,9 @@ Duas observações que **corrigem ou refinam** o texto da Q35: (i) a "ordem de 4
 7. **Tarefas de código** que as decisões abrem (banda uniforme por nó, registro de Θ/U/C_nó, `--trials` e `--seed` obrigatórios, fila, gerador, saída em `-corrida.csv` e `-nos.csv`, limite do histórico no contrato): **não foram abertas** por este registro.
 
 **Efeito sobre as travas:** a Seção B fica decidida quanto às escolhas de método; o pré-registro (P8) continua bloqueado pelos itens 1 a 3 acima e pelos ADRs `Proposto` (0008, 0010, 0012, 0013, 0014 e este).
+
+## Registro 22/11/2026 — sugestões do orquestrador aceitas em bloco (humano)
+
+**Decisão do humano:** "Acato todas as suas sugestões", a lista de decisões em três grupos: **A** (valores fixos: assinatura 64 B e 96 B, overhead 10 B, `s_tx` 512 B, W_nó 100 e 10 Mbps, `--max-pdv-pct` 0,5, timeouts por método com delta 0,5 da base, variante MCO2, piloto com n ∈ {4, 16, 64, 128}); **B** (regras calculadas pelo piloto: λ_B por 100λ_B = 2,5 × Θ do PBFT em n=128, razão pico/média 10, precisão de 5% para r, grades descritivas de L_max, U_max e MAPE, E2 em n=16 com 10λ_B); **C** (governança: ADR-0000, 0010, 0012, 0013 e 0015 aceitos como método; 0008 e 0014 não travam experimento; correção dos YAML; instalação de `numpy`, `scipy` e `statsmodels` com versões fixadas; dono do `nao_regressao.py` = builder do loop 2 sob critic; baseline de não regressão = commit do `main` no início da execução, no lugar do hash `325f4e3`, inexistente). Entrada em `.experimento/entrada-decisoes-2026-11-22.yaml`; plano em `docs/plano-execucao-e1e2.md`.
+
+**O que continua aberto:** o aceite do ADR-0000 pelos **coautores** (o humano aceitou; os coautores não foram consultados); os ADRs 0008 e 0014 seguem `Proposto`; os valores de B só existem depois do piloto.

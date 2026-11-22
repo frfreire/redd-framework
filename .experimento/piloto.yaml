@@ -1,15 +1,16 @@
-# Piloto — dimensiona replicacoes e determina o corte do transiente (Welch).
-# Subconjunto deliberado: cobre os extremos de n e as duas familias de complexidade.
+# Piloto: dimensiona replicacoes, determina o corte do transiente (Welch), mede o custo por celula e calibra lambda_B e os
+# timeouts (docs/plano-execucao-e1e2.md, passo 4). Valores de 22/11/2026 de .experimento/entrada-decisoes-2026-11-22.yaml.
 base:
-  largura_banda_mbps: 100
-  topologia: aleatoria
+  largura_banda_mbps: 100          # institucional; o piloto confirma tambem restrito = 10
+  topologia: nativa_do_protocolo
   tamanho_bloco_kb: 1024
   tamanho_tx_bytes: 512
   esquema_assinatura: individual
-  duracao_sim_s: 7200
+  duracao_sim_s: 7200              # PROVISORIA: o corte de Welch e os periodos minimos definem a final
   mix: "100-0"
 fatores:
-  protocolo: [pbft, hotstuff, tendermint]
-  n: [25, 100, 400]
-  perfil_carga: [estacionario, sazonal]
-sementes: 10
+  protocolo: [pbft, hotstuff, tendermint, parlia, casperffg]
+  n: [4, 16, 64, 128]              # faixa do ADR-0000 (antes: 25, 100, 400, fora da faixa)
+  regime: [poisson]                # sem perfil sazonal (PI-11 NAO USADO)
+celulas_esperadas: 20              # 5 protocolos x 4 n
+sementes: 10                       # provisorio: o piloto devolve r
