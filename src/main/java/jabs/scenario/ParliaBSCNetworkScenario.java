@@ -107,6 +107,9 @@ public class ParliaBSCNetworkScenario extends AbstractScenario {
             ((ParliaGlobalBlockchainNetwork<?>) network).startBlockProposal(simulator, firstValidator);
         }
         
+        if (simulator.getDemandSource() != null) {
+            return; // ADR-0013: com demanda a fila e a unica fonte de transacoes
+        }
         // Schedule recurring transaction generation (BSC has high throughput)
         double txInterval = 0.1; // Generate transactions every 0.1 seconds
         jabs.simulator.event.TxGenerationProcessRandomNetworkNode txProcess = 

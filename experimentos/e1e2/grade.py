@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Grade de celulas e linha de comando das baterias E1/E2 e do piloto (plano-execucao-e1e2.md, passo 3).
+
+Sem valor embutido de pesquisa: tudo vem da entrada (.experimento/entrada-decisoes-2026-11-22.yaml) e dos parametros
+calibrados pelo piloto (parametros-calibrados.yaml). Chave de parametro ausente = erro (nada de padrao silencioso).
+
+Uso:
+  grade.py contagem                      # 20 / 240 / 30
+  grade.py listar e1                     # id das celulas
+  grade.py comando e1 <id> --params P.yaml --saida DIR
+"""
+import argparse
+import itertools
+import os
+import sys
+from pathlib import Path
+
+import yaml
+
+RAIZ = Path(__file__).resolve().parents[2]
+ENTRADA = RAIZ / ".experimento" / "entrada-decisoes-2026-11-22.yaml"
+
+# protocolo do estudo -> nome no MVPComparison
+PROTOCOLO_MVP = {"pbft": "PBFT", "tendermint": "TENDERMINT", "hotstuff": "HOTSTUFF",
+                 "posa_parlia": "AMBIFY", "pos_casper": "MCO2"}
+# protocolos que o MVPComparison sabe atacar (isAttackCapable: HOTSTUFF, TENDERMINT, ARQ). Os demais NAO leem --attack.
+ATAQUE_SUPORTADO = {"tendermint", "hotstuff"}
+# faixas de semente-base (runSeed = base + n*1000 + trial): disjuntas entre si e das validacoes anteriores (< 1_000_000)
+SEMENTE_BASE = {"piloto": 4_000_000, "e1": 5_000_000, "e2": 6_000_000, "validacao": 7_000_000}
+NIVEIS_DEMANDA_PILOTO = 1  # o piloto roda 1 nivel de demanda (lambda_B) so para custo e transiente
+
+PARAMS_COMUNS = ["lambda_B_tps", "duracao_s", "janela_t0_s", "periodo_s", "sat_t", "replicacoes"]
+PARAMS_POR_PROTOCOLO = {
+    "pbft": ["pbft_max_future_horizon"],
+    "hotstuff": ["hs_view_timeout", "hs_max_future_view_horizon", "hs_voter_encoding"],
+    "tendermint": ["tm_propose_timeout", "tm_prevote_timeout", "tm_precommit_timeout", "tm_max_future_horizon",
+                   "tm_proposer_signature_size"],
+    "pos_casper": ["tx_gas"],
+    "posa_parlia": ["tx_gas"],
+}
+
+
+def carregar_entrada(caminho=ENTRADA):
+    with open(caminho, encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def _id(*partes):
+    return "-".join(str(p) for p in partes)
+
+
+def celulas(bateria, entrada=None):
+    """Lista de celulas (dict) da bateria 'piloto', 'e1' ou 'e2', em ordem deterministica."""
+    e = entrada or carregar_entrada()
+    a, b = e["A_fixos"], e["B_regras"]
+    out = []
+    if bateria == "piloto":
+        for proto, n in itertools.product(b["piloto"]["protocolos"], b["piloto"]["n"]):
+            out.append({"id": _id("piloto", proto, "n%d" % n), "bateria": "piloto", "protocolo": proto, "n": n,
+                        "mult": NIVEIS_DEMANDA_PILOTO, "regime": "poisson", "W": "institucional", "phi": 0.0})
+    elif bateria == "e1":
+        x = b["E1"]
+        for proto, n, mult, regime, w in itertools.product(a["protocolos"], x["n"], x["multiplicador_demanda"],
+                                                           x["regimes"], x["W"]):
+            out.append({"id": _id("e1", proto, "n%d" % n, "d%d" % mult, regime, w), "bateria": "e1", "protocolo": proto,
+                        "n": n, "mult": mult, "regime": regime, "W": w, "phi": 0.0})
+    elif bateria == "e2":
+        x = b["E2"]
+        for proto, phi, regime in itertools.product(a["protocolos"], x["phi"], x["regimes"]):
+            out.append({"id": _id("e2", proto, "n%d" % x["n"], "phi%g" % phi, regime), "bateria": "e2",
+                        "protocolo": proto, "n": x["n"], "mult": x["multiplicador_demanda"], "regime": regime,
+                        "W": x["W"], "phi": phi, "suporta_ataque": proto in ATAQUE_SUPORTADO or phi == 0})
+    else:
+        raise ValueError("bateria desconhecida: " + bateria)
+    ids = [c["id"] for c in out]
+    assert len(ids) == len(set(ids)), "ids duplicados"
+    return out
+
+
+def contagem_esperada():
+    return {"piloto": 20, "e1": 240, "e2": 30}
+
+
+def exigir(params, chaves, onde):
+    faltam = [k for k in chaves if k not in params or params[k] is None]
+    if faltam:
+        raise KeyError("parametros ausentes (calibrar no piloto) em %s: %s" % (onde, ", ".join(faltam)))
+
+
+def contagem_de_ataque(phi, n):
+    """Numero de bizantinos para a fracao phi: arredonda a meio para cima (phi=0,10 e n=16 dao 2; 0,30 da 5). Documentar no resultado."""
+    return int(phi * n + 0.5)
+
+
+def comando(cel, params, entrada, saida, java="java"):
+    """Linha de comando (lista) do MVPComparison para a celula. Levanta KeyError se faltar parametro calibrado."""
+    a = entrada["A_fixos"]
+    proto = cel["protocolo"]
+    exigir(params, PARAMS_COMUNS + PARAMS_POR_PROTOCOLO[proto], cel["id"])
+    if cel["phi"] > 0 and proto not in ATAQUE_SUPORTADO:
+        raise ValueError("%s: o MVPComparison nao aplica --attack em %s (so HOTSTUFF/TENDERMINT)" % (cel["id"], proto))
+    saida = Path(saida)
+    w_mbps = params.get("banda_restrita_mbps", a["banda_no_mbps"]["restrito"]) if cel["W"] == "restrito" \
+        else a["banda_no_mbps"]["institucional"]
+    L = a["fechamento_bloco"]["lote_max_tx"]
+    s_tx = a["tx_B"]
+    sig, ov = a["assinatura_individual_B"], a["overhead_mensagem_B"]
+    argv = [java, *a["hashcode_jvm"].split(), "-cp", "target/classes" + os.pathsep + params.get("classpath_extra", "target/dependency/*"),
+            "jabs.example.MVPComparison",
+            "--protocols=" + PROTOCOLO_MVP[proto], "--validators=%d" % cel["n"], "--trials=%d" % params["replicacoes"],
+            "--duration=%s" % params["duracao_s"], "--seed=%d" % SEMENTE_BASE[cel["bateria"]],
+            "--n-semantics=" + a["semantica_de_n"], "--output=" + str(saida), "--csv-out=" + str(saida / "mvp-results.csv"),
+            "--node-bandwidth-mbps=%s" % w_mbps,
+            "--load-record=true", "--load-record-t0=%s" % params["janela_t0_s"]]
+    # demanda (ADR-0013): taxa media = multiplicador x lambda_B; regime Poisson ou MMPP-2 de mesma media
+    argv += ["--demand-regime=" + cel["regime"], "--demand-rate-tps=%r" % (cel["mult"] * params["lambda_B_tps"]),
+             "--demand-batch-max=%d" % L, "--demand-tx-bytes=%d" % s_tx, "--demand-t0=%s" % params["janela_t0_s"],
+             "--demand-sat-t=%s" % params["sat_t"]]
+    if cel["regime"] == "mmpp2":
+        r = entrada["B_regras"]["razao_pico_media"]
+        argv += ["--demand-mmpp-eta=%s" % r["eta"], "--demand-window-s=%r" % (r["W_janela_sobre_P"] * params["periodo_s"]),
+                 "--demand-period-s=%s" % params["periodo_s"]]
+    if proto == "pbft":
+        argv += ["--pbft-max-future-horizon=%s" % params["pbft_max_future_horizon"], "--pbft-leader-policy=" + a["lider"]["pbft"],
+                 "--pbft-signature-size=%d" % sig, "--pbft-message-overhead=%d" % ov]
+    elif proto == "hotstuff":
+        argv += ["--hs-view-timeout=%s" % params["hs_view_timeout"], "--hs-max-future-view-horizon=%s" % params["hs_max_future_view_horizon"],
+                 "--hs-batch-size=%d" % L, "--hs-tx-size=%d" % s_tx, "--hs-individual-signature-size=%d" % sig,
+                 "--hs-aggregated-signature-size=%d" % a["assinatura_agregada_B"],
+                 "--hs-aggregated-share-size=%d" % a["parcela_agregada_B"], "--hs-message-overhead=%d" % ov,
+                 "--hs-signature-mode=" + a["assinatura_modo"]["caso_base"], "--hs-leader-policy=" + a["lider"]["hotstuff"],
+                 "--hs-voter-encoding=%s" % params["hs_voter_encoding"]]
+    elif proto == "tendermint":
+        d = a["timeout"]["delta_fracao_da_base"]
+        pt, pv, pc = params["tm_propose_timeout"], params["tm_prevote_timeout"], params["tm_precommit_timeout"]
+        argv += ["--tm-propose-timeout=%s" % pt, "--tm-propose-delta=%r" % (d * pt), "--tm-prevote-timeout=%s" % pv,
+                 "--tm-prevote-delta=%r" % (d * pv), "--tm-precommit-timeout=%s" % pc, "--tm-precommit-delta=%r" % (d * pc),
+                 "--tm-batch-size=%d" % L, "--tm-tx-size=%d" % s_tx, "--tm-message-overhead=%d" % ov,
+                 "--tm-signature-size=%d" % sig, "--tm-proposer-signature-size=%s" % params["tm_proposer_signature_size"],
+                 "--tm-max-future-horizon=%s" % params["tm_max_future_horizon"]]
+    else:  # MCO2 (Casper FFG) e AMBIFY (Parlia): gas constante por tx
+        argv += ["--demand-tx-gas=%s" % params["tx_gas"]]
+    if cel["phi"] > 0:
+        argv += ["--attack=EQUIVOCATION", "--byzantine-count=%d" % contagem_de_ataque(cel["phi"], cel["n"])]
+    return argv
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("contagem")
+    ls = sub.add_parser("listar")
+    ls.add_argument("bateria")
+    cm = sub.add_parser("comando")
+    cm.add_argument("bateria")
+    cm.add_argument("id")
+    cm.add_argument("--params", required=True)
+    cm.add_argument("--saida", required=True)
+    args = ap.parse_args(argv)
+    e = carregar_entrada()
+    if args.cmd == "contagem":
+        for b, esperado in contagem_esperada().items():
+            n = len(celulas(b, e))
+            print("%s: %d (esperado %d) %s" % (b, n, esperado, "OK" if n == esperado else "DIVERGE"))
+            if n != esperado:
+                return 1
+        return 0
+    if args.cmd == "listar":
+        for c in celulas(args.bateria, e):
+            print(c["id"])
+        return 0
+    cel = next(c for c in celulas(args.bateria, e) if c["id"] == args.id)
+    with open(args.params, encoding="utf-8") as f:
+        params = yaml.safe_load(f)
+    print(" ".join(comando(cel, params, e, args.saida)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

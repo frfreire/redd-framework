@@ -26,6 +26,11 @@ public class EthereumMinerNode extends EthereumNode implements MinerNode {
     protected Simulator.ScheduledEvent miningProcess;
     static final long MAXIMUM_BLOCK_GAS = 12500000;
 
+    /** Limite de gas por bloco (para validar o lote da demanda antes de rodar). */
+    public static long maximumBlockGas() {
+        return MAXIMUM_BLOCK_GAS;
+    }
+
     public EthereumMinerNode(Simulator simulator, Network network, int nodeID,
                              long downloadBandwidth, long uploadBandwidth, double hashPower, EthereumBlock genesisBlock,
                              GhostProtocolConfig ghostProtocolConfig) {
@@ -50,12 +55,28 @@ public class EthereumMinerNode extends EthereumNode implements MinerNode {
 
         Set<EthereumTx> blockTxs = new HashSet<>();
         long totalGas = 0;
-        for (EthereumTx ethereumTx:memPool) {
-            if ((totalGas + ethereumTx.getGas()) > MAXIMUM_BLOCK_GAS) {
-                break;
+        jabs.demand.DemandSource<?> demandSource = simulator.getDemandSource();
+        if (demandSource != null) {
+            // ADR-0013: ate L transacoes da fila (gas constante, Q35); o limite de gas do bloco nunca e o que limita - se o
+            // lote nao couber, falha alto em vez de cortar em silencio.
+            @SuppressWarnings("unchecked")
+            Set<EthereumTx> fromQueue = (Set<EthereumTx>) demandSource.take(demandSource.getBatchMax());
+            for (EthereumTx ethereumTx : fromQueue) {
+                totalGas += ethereumTx.getGas();
             }
-            blockTxs.add(ethereumTx);
-            totalGas += ethereumTx.getGas();
+            if (totalGas > MAXIMUM_BLOCK_GAS) {
+                throw new IllegalStateException("lote de " + fromQueue.size() + " tx somando " + totalGas
+                        + " de gas excede o limite do bloco (" + MAXIMUM_BLOCK_GAS + "): reduza --demand-batch-max ou --demand-tx-gas");
+            }
+            blockTxs = fromQueue;
+        } else {
+            for (EthereumTx ethereumTx:memPool) {
+                if ((totalGas + ethereumTx.getGas()) > MAXIMUM_BLOCK_GAS) {
+                    break;
+                }
+                blockTxs.add(ethereumTx);
+                totalGas += ethereumTx.getGas();
+            }
         }
 
         double weight = this.network.getRandom().sampleExponentialDistribution(1);
