@@ -93,6 +93,11 @@ public final class DemandFlags {
         if (!(rate > 0) || Double.isInfinite(rate) || (batch != -1 && batch < 1) || (txBytes != -1 && txBytes < 1)) {
             throw new IllegalArgumentException("--demand-rate-tps > 0, --demand-batch-max >= 1 e --demand-tx-bytes >= 1");
         }
+        if (eth && (double) batch * gas > jabs.network.node.nodes.ethereum.EthereumMinerNode.maximumBlockGas()) {
+            throw new IllegalArgumentException("--demand-batch-max=" + batch + " x --demand-tx-gas=" + gas + " = "
+                    + ((double) batch * gas) + " excede o limite de gas do bloco ("
+                    + jabs.network.node.nodes.ethereum.EthereumMinerNode.maximumBlockGas() + ")");
+        }
         double t0 = dbl(cli, "demand-t0");
         double satT = dbl(cli, "demand-sat-t");
         if (!(t0 >= 0) || Double.isInfinite(t0) || !(satT > 0) || Double.isInfinite(satT)) {
