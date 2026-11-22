@@ -870,6 +870,28 @@ class DemandSourceTest {
         assertThrows(IllegalStateException.class, sc::run);
     }
 
+    /** Finalizacao ANTES de t0: entra em NConfTotal (conservacao desde o inicio) e nao em NConf (janela). */
+    @Test
+    void finalizacaoAntesDeT0SoEntraNoTotal(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        Simulator sim = new Simulator();
+        DemandRecorder rec = new DemandRecorder(poisson(sim, 1, 1.0), tmp.resolve("x").toString(), "PBFT", 1L, 5.0, 3.0);
+        Set<PBFTTx> txs = new java.util.LinkedHashSet<>();
+        for (int i = 0; i < 3; i++) {
+            txs.add(new PBFTTx(S_TX, 32));
+        }
+        rec.onFinalized(new jabs.ledgerdata.pbft.PBFTBlockWithTx(1536, 1, 0.0, null, null, txs), 2.0); // antes de t0=5
+        rec.write(100.0);
+        List<String> l = Files.readAllLines(tmp.resolve("x-demanda.csv")).stream().filter(x -> !x.startsWith("#")).toList();
+        String[] h = l.get(0).split(",");
+        String[] v = l.get(1).split(",");
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        for (int i = 0; i < h.length; i++) {
+            m.put(h[i], v[i]);
+        }
+        assertEquals("0", m.get("NConf"), "fora da janela");
+        assertEquals("3", m.get("NConfTotal"), "dentro do total");
+    }
+
     /** Pela linha de comando: grava o -demanda.csv; t0 fora da corrida falha antes de rodar; demanda em POS falha alto. */
     @Test
     void mainGravaODemandaCsvEValidaAJanela(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {

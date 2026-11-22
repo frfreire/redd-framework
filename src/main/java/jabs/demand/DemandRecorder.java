@@ -211,7 +211,7 @@ public final class DemandRecorder extends AbstractLogger {
                 + "," + nConf + "," + confRate + "," + qEnd + "," + slope + "," + tStat + "," + theta + "," + status
                 + "," + nConfTotal + "," + (source.getTaken() - nConfTotal);
         try {
-            Files.writeString(file, "# Schema: demanda-v2; Generated = Q_end(final) + Taken; TakenNotConfirmed = Taken - NConfTotal = tx tiradas para bloco que NAO finalizou ate o fim (fork perdido, equivocacao ou cauda ainda nao finalizada) - NAO voltam a fila (ADR-0013, declarado; Casper 3000 s: 3 a 7 por cento do Taken); Casper finaliza em rajadas por checkpoint: Theta exige duracao longa; ConfRate=NConf/(t1-t0) (tx distintas, 1a finalizacao em [t0,t1]); "
+            Files.writeString(file, "# Schema: demanda-v2; Generated = Q_end(final) + Taken; TakenNotConfirmed = Taken - NConfTotal = tx tiradas para bloco que NAO finalizou ate o fim (fork perdido, equivocacao ou cauda ainda nao finalizada) - NAO voltam a fila (ADR-0013, declarado); mistura fork perdido, equivocacao e cauda ainda nao finalizada; medido pelo critic em Casper: de 3% a ~10% do Taken conforme intervalo de bloco, taxa e duracao (Parlia 0%); Casper finaliza em rajadas por checkpoint: Theta exige duracao longa; ConfRate=NConf/(t1-t0) (tx distintas, 1a finalizacao em [t0,t1]); "
                     + "Q amostrada a cada 1a finalizacao; saturacao = criterio (i) do RM-07 (inclinacao de Q na 2a metade, "
                     + "t > " + tCritical + "); -1 = nao medido\n" + header + "\n" + row + "\n", StandardCharsets.UTF_8);
         } catch (IOException e) {
