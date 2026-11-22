@@ -35,6 +35,19 @@ public abstract class AbstractScenario {
         this.uniformBandwidthBps = bps;
     }
 
+    /**
+     * O registro de carga do enlace (ADR-0012) foi anexado a este cenario? Quando sim, os loggers que escrevem colunas
+     * proprias do registro (ex.: C_no por bloco no {@code -t0.csv}) as acrescentam. Nao instancia nada.
+     */
+    public boolean hasLinkLoadRecorder() {
+        for (jabs.log.AbstractLogger logger : this.loggers) {
+            if (logger instanceof jabs.log.LinkLoadRecorder) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Chamado pelo {@code createNetwork} de cada cenario, entre criar a rede e popula-la. */
     @SuppressWarnings({"rawtypes"})
     protected void applyUniformBandwidth(Network net) {

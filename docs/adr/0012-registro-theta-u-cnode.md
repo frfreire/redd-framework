@@ -93,6 +93,8 @@ Adota-se a opção **(a)** com as sub-escolhas 1 a 3 do humano (2026-10-30). Cad
 
 **Colunas novas em `<prefix>-t0.csv`** (ao final, após `TrafficConsensusUntilFinalization`; `-1` = não medido):
 
+> **[Atualizado em 22/11/2026, tarefa `registro-theta-u-cnode`: implementado para PBFT, HotStuff e Tendermint.]** As duas colunas ficam **no fim** do `-t0.csv`, **depois** das colunas de autoentrega (D2, ADR-0015) quando existem: são as colunas 15 e 16 só nos protocolos sem autoentrega, e 16 e 17 ou 17 e 18 nos demais. Só existem com o registro ligado. Os outros protocolos gravam `-1` nas duas. O valor é lido na **primeira finalização da altura** (como o C_B); bytes contados quando o pacote **sai da fila de envio**. O `-corrida.csv` ganhou `SelfSent_B` e o `-nos.csv` ganhou `SelfSentBytes` (pacote enviado ao próprio nó que passou pela fila: continua dentro de `SentBytes`, com coluna própria, ADR-0015 Q23-C); `InFlightAtT0_B` já existia no `-corrida.csv` e não constava da lista abaixo. `U_block_max` é o **pico** (máximo sobre os blocos do máximo sobre os nós), com `I_b` = intervalo entre primeiras finalizações consecutivas, a primeira começando em `t0`; a média não é gravada. A versão `0.2.0+m1a1` **não** mudou (mudá-la alteraria saídas com o registro desligado); o esquema vai na linha `# Schema:` dos dois arquivos novos.
+
 | # | Coluna | Tipo | Significado |
 |---|---|---|---|
 | 15 | `CnodeSentMax_B` | long | `C_nó(b)` em bytes (RM-02) |
