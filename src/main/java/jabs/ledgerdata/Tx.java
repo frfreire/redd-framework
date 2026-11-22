@@ -40,6 +40,13 @@ public abstract class Tx<T extends Tx<T>> extends Data {
         }
     }
 
+    /** Instante de chegada (gerador de demanda, ADR-0013); NaN = nao informado (o Tt usa o registro de submissao). */
+    private double arrivalTime = Double.NaN;
+
+    public double getArrivalTime() { return arrivalTime; }
+
+    public void setArrivalTime(double arrivalTime) { this.arrivalTime = arrivalTime; }
+
     protected Tx(int size, int hashSize) {
         super(size, hashSize);
         this.transactionType = TransactionType.PUBLIC;
