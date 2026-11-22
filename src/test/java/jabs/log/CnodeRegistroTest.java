@@ -164,12 +164,39 @@ class CnodeRegistroTest {
         exigeParticao(s);
     }
 
-    /** Protocolo sem atribuicao (Casper): as colunas existem com o registro ligado e valem -1 (nao medido, nunca 0). */
+    /** Casper FFG e Parlia (S3): bloco por DataMessage e voto nomeiam altura; C_no positivo onde ha bloco finalizado; particao fecha. */
+    @Test
+    void casperEParlia_cnodeMedidoEAParticaoFecha() throws Exception {
+        CasperEthereumNetworkScenario c = new CasperEthereumNetworkScenario("cnode-casper", 3L, 200.0, 12.0, 4, 6, 20);
+        Path tc = tmp.resolve("casper-t0.csv");
+        LinkLoadRecorder rc = roda(c, tc, "CASPER");
+        List<String[]> tab = tabela(tc);
+        exigeColunasNoFim(tab.get(0));
+        int n = tab.get(0).length;
+        assertTrue(tab.size() > 1, "Casper finalizou blocos");
+        for (String[] linha : tab.subList(1, tab.size())) {
+            assertTrue(Long.parseLong(linha[n - 2]) > 0, "C_no Casper medido e positivo: " + String.join(",", linha));
+        }
+        assertTrue(rc.getResult().unattributedSent >= 0, "nao atribuido medido (nao -1)");
+        exigeParticao(c);
+        jabs.scenario.ParliaBSCNetworkScenario p = new jabs.scenario.ParliaBSCNetworkScenario("cnode-parlia", 1L, 60.0, 3.0, 3, 21, 4, 8);
+        Path tp = tmp.resolve("parlia-t0.csv");
+        roda(p, tp, "PARLIA");
+        List<String[]> tab2 = tabela(tp);
+        int n2 = tab2.get(0).length;
+        assertTrue(tab2.size() > 1, "Parlia finalizou blocos");
+        for (String[] linha : tab2.subList(1, tab2.size())) {
+            assertTrue(Long.parseLong(linha[n2 - 2]) > 0, "C_no Parlia medido e positivo: " + String.join(",", linha));
+        }
+        exigeParticao(p);
+    }
+
+    /** Protocolo sem atribuicao (PoW/Nakamoto): as colunas existem com o registro ligado e valem -1 (nao medido, nunca 0). */
     @Test
     void protocoloSemAtribuicao_colunasEResumoEmMenosUm() throws Exception {
-        CasperEthereumNetworkScenario s = new CasperEthereumNetworkScenario("cnode-casper", 3L, 60.0, 15.0, 4, 6, 20);
+        jabs.scenario.BitcoinGlobalNetworkScenario s = new jabs.scenario.BitcoinGlobalNetworkScenario("cnode-btc", 3L, 3000L, 60.0, 4, 8, 2);
         Path t0 = tmp.resolve("casper-t0.csv");
-        LinkLoadRecorder rec = roda(s, t0, "CASPER");
+        LinkLoadRecorder rec = roda(s, t0, "POW");
         List<String[]> tab = tabela(t0);
         String[] cab = tab.get(0);
         exigeColunasNoFim(cab);

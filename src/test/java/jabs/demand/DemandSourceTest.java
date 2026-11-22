@@ -275,14 +275,14 @@ class DemandSourceTest {
                 .maxFutureViewHorizon(1000L).batchSize(20).txSizeBytes(S_TX).individualSignatureSizeBytes(64)
                 .aggregatedSignatureSizeBytes(96).aggregatedShareSizeBytes(96).build();
         HotStuffLANScenario sc = new HotStuffLANScenario("d-hs", 1L, 4, 30.0, cfg);
-        confere(roda(sc, "HOTSTUFF", flags("poisson", 400.0, 999, 999), S_TX, 20), S_TX, 20, true);
+        confere(roda(sc, "HOTSTUFF", flags("poisson", 400.0, 20, S_TX), S_TX, 20), S_TX, 20, true);
     }
 
     @Test
     void tendermintBlocoEDimensionadoPelaFila() {
         TendermintConsensusConfig cfg = TendermintTestConfig.config(); // lote 20, tx 512
         TendermintLANScenario sc = new TendermintLANScenario("d-tm", 1L, 4, 30.0, cfg);
-        confere(roda(sc, "TENDERMINT", flags("poisson", 400.0, 999, 999), cfg.getTxSizeBytes(), cfg.getBatchSize()),
+        confere(roda(sc, "TENDERMINT", flags("poisson", 400.0, 20, S_TX), cfg.getTxSizeBytes(), cfg.getBatchSize()),
                 cfg.getTxSizeBytes(), cfg.getBatchSize(), true);
     }
 
@@ -319,11 +319,11 @@ class DemandSourceTest {
     @Test
     void hotstuffETendermintComTaxaBaixaTemBlocosParciais() {
         Blocos hs = roda(new HotStuffLANScenario("d-hs-b", 1L, 4, 30.0, hsCfg()), "HOTSTUFF",
-                flags("poisson", 2.0, 999, 999), S_TX, 20);
+                flags("poisson", 2.0, 20, S_TX), S_TX, 20);
         assertTrue(hs.linhas.size() >= 3 && hs.linhas.stream().allMatch(l -> l[1] < 20 && l[1] * S_TX == l[0]), "HS parcial");
         TendermintConsensusConfig tc = TendermintTestConfig.config();
         Blocos tm = roda(new TendermintLANScenario("d-tm-b", 1L, 4, 30.0, tc), "TENDERMINT",
-                flags("poisson", 2.0, 999, 999), tc.getTxSizeBytes(), tc.getBatchSize());
+                flags("poisson", 2.0, 20, S_TX), tc.getTxSizeBytes(), tc.getBatchSize());
         assertTrue(tm.linhas.size() >= 3 && tm.linhas.stream().allMatch(l -> l[1] < 20 && l[1] * S_TX == l[0]), "TM parcial");
     }
 
@@ -473,6 +473,163 @@ class DemandSourceTest {
         assertEquals("SATURATED", DemandRecorder.classify(serie(50, 100, 5, t -> 10 * t + r.nextGaussian()), 0, 100, 3.0, st));
         // t constante (sem variacao de tempo): nao medido
         assertEquals("NOT_MEASURED", DemandRecorder.classify(java.util.Collections.nCopies(10, new double[] {60, 5}), 0, 100, 3.0, st));
+    }
+
+    // ------------------------------------------------------------------ rodada 1 do critic
+
+    /** Media do MMPP-2 = media do Poisson a ~1,5% (4 sementes x 200000 s) e dispersao igual a teoria fechada do MMPP-2. */
+    @Test
+    void mmpp2MediaEDispersaoConferemComATeoria() {
+        double soma = 0;
+        double idc2 = 0;
+        double idc20 = 0;
+        int seeds = 4;
+        for (long s = 1; s <= seeds; s++) {
+            Simulator sim = new Simulator();
+            List<Double> ts = chegadas(mmpp(sim, 100 + s, 5.0), sim, 200000.0);
+            soma += ts.size() / 200000.0;
+            idc2 += dispersao(ts, 200000.0, 2.0);
+            idc20 += dispersao(ts, 200000.0, 20.0);
+        }
+        assertEquals(5.0, soma / seeds, 5.0 * 0.015, "media = media do Poisson (1,5%)");
+        assertEquals(13.68, idc2 / seeds, 13.68 * 0.08, "IDC(2 s) do MMPP-2 pela teoria fechada");
+        assertEquals(30.12, idc20 / seeds, 30.12 * 0.08, "IDC(20 s) do MMPP-2 pela teoria fechada");
+    }
+
+    /** A chegada e o instante de GERACAO, medido por fora (a fabrica roda no instante da chegada). */
+    @Test
+    void chegadaEOInstanteDeGeracaoMedidoPorFora() {
+        Simulator sim = new Simulator();
+        java.util.Map<PBFTTx, Double> geracao = new java.util.IdentityHashMap<>();
+        DemandSource<PBFTTx> src = DemandSource.poisson(sim, x -> {
+            PBFTTx tx = new PBFTTx(S_TX, 32);
+            geracao.put(tx, sim.getSimulationTime());
+            return tx;
+        }, 100, 9L, 30.0);
+        chegadas(src, sim, 20.0);
+        Set<PBFTTx> tirados = src.take(50);
+        assertEquals(50, tirados.size());
+        for (PBFTTx tx : tirados) {
+            assertEquals(geracao.get(tx), tx.getArrivalTime(), 0.0, "chegada = instante de geracao, nao o do take");
+            assertTrue(tx.getArrivalTime() < sim.getSimulationTime(), "tirada depois de chegar (espera na fila)");
+        }
+    }
+
+    /** O fluxo da demanda usa semente ^ sal: a mesma semente SEM o sal da outra sequencia. */
+    @Test
+    void fluxoUsaSementeComSal() {
+        Simulator a = new Simulator();
+        java.util.Map<String, String> m = new java.util.HashMap<>(Map.of("demand-regime", "poisson", "demand-rate-tps", "10",
+                "demand-batch-max", "20", "demand-tx-bytes", "512", "demand-t0", "5", "demand-sat-t", "3"));
+        DemandSource<?> viaFlags = DemandFlags.parse(m, List.of("PBFT")).attach(a, "PBFT", 7L, 0, 0);
+        while (a.peekEventTime() < 30.0) {
+            a.executeNextEvent();
+        }
+        Simulator b = new Simulator();
+        DemandSource<PBFTTx> manual = DemandSource.poisson(b, x -> new PBFTTx(512, 32), 20, 7L ^ 0x44454D414E44L, 10.0);
+        manual.start();
+        while (b.peekEventTime() < 30.0) {
+            b.executeNextEvent();
+        }
+        assertEquals(manual.getGenerated(), viaFlags.getGenerated(), "mesma sequencia com semente ^ sal");
+        Simulator c = new Simulator();
+        DemandSource<PBFTTx> semSal = DemandSource.poisson(c, x -> new PBFTTx(512, 32), 20, 7L, 10.0);
+        semSal.start();
+        while (c.peekEventTime() < 30.0) {
+            c.executeNextEvent();
+        }
+        assertNotEquals(manual.getGenerated(), semSal.getGenerated(), "sem o sal a sequencia e outra");
+    }
+
+    /** Estado inicial do MMPP-2 sorteado da distribuicao estacionaria: P(rajada) = W/P = 0,1. */
+    @Test
+    void estadoInicialEEstacionario() {
+        int rajada = 0;
+        int n = 20000;
+        for (long s = 0; s < n; s++) {
+            if (DemandSource.mmpp2(new Simulator(), x -> new PBFTTx(1, 32), 1, s * 2654435761L + 12345L, 1.0, 0.5, 2.0, 20.0).inBurst()) {
+                rajada++;
+            }
+        }
+        assertEquals(0.10, rajada / (double) n, 0.01);
+    }
+
+    @Test
+    void flagsDeHsETmCoincidemComOConfigECastNaoTrunca() {
+        java.util.Map<String, String> m = new java.util.HashMap<>(Map.of("demand-regime", "poisson", "demand-rate-tps", "10",
+                "demand-batch-max", "10", "demand-t0", "5", "demand-sat-t", "3"));
+        DemandFlags f = DemandFlags.parse(m, List.of("HOTSTUFF"));
+        assertThrows(IllegalArgumentException.class, () -> f.attach(new Simulator(), "HOTSTUFF", 1L, 512, 20),
+                "lote da flag diferente do config seria ignorado em silencio");
+        m.put("demand-batch-max", "4294967297");
+        assertThrows(ArithmeticException.class, () -> DemandFlags.parse(m, List.of("PBFT", "HOTSTUFF")));
+        m.remove("demand-batch-max");
+        assertTrue(DemandFlags.parse(m, List.of("HOTSTUFF")) != null, "sem PBFT o lote vem do config");
+        assertThrows(IllegalArgumentException.class, () -> DemandFlags.parse(m, List.of("PBFT")), "com PBFT e obrigatoria");
+    }
+
+    /** Equivocacao do Tendermint com demanda: o conflitante tem o MESMO tamanho e nenhuma tx (nao drena a fila). */
+    @Test
+    void equivocacaoDoTendermintComDemandaNaoDrenaAFilaNoConflitante() throws Exception {
+        TendermintConsensusConfig cfg = TendermintTestConfig.config();
+        jabs.config.ByzantineConfig byz = new jabs.config.ByzantineConfig(4, Set.of(1), "EQUIVOCATION", 1L);
+        TendermintLANScenario sc = new TendermintLANScenario("d-tm-eq", 1L, 4, 20.0, cfg, byz);
+        final java.util.Map<Integer, List<jabs.ledgerdata.Block<?>>> porAltura = new java.util.TreeMap<>();
+        sc.AddNewLogger(new AbstractLogger() {
+            @Override public void initialLog() { }
+
+            @Override
+            public void logBeforeEachEvent(Event e) {
+                if (e instanceof jabs.simulator.event.PacketDeliveryEvent pd
+                        && pd.packet.getFrom().getNodeID() == 1
+                        && pd.packet.getMessage() instanceof jabs.network.message.TendermintProposalMessage pm) {
+                    List<jabs.ledgerdata.Block<?>> l = porAltura.computeIfAbsent(pm.getBlock().getHeight(), k -> new ArrayList<>());
+                    if (l.stream().noneMatch(x -> x == pm.getBlock())) {
+                        l.add(pm.getBlock());
+                    }
+                }
+            }
+
+            @Override public void logAfterEachEvent(Event e) { }
+
+            @Override public void finalLog() { }
+        });
+        flags("poisson", 5000.0, 20, S_TX).attach(sc.getSimulator(), "TENDERMINT", 1L, cfg.getTxSizeBytes(), cfg.getBatchSize());
+        sc.run();
+        // Cada bloco proposto pelo bizantino e REAL (tem tx: tamanho = nTx * s_tx) ou ALTERNATIVO (0 tx, tamanho do real).
+        // Um alternativo que drenasse a fila teria nTx > 0 com tamanho != nTx * s_tx.
+        int reais = 0;
+        int alternativos = 0;
+        for (List<jabs.ledgerdata.Block<?>> l : porAltura.values()) {
+            for (jabs.ledgerdata.Block<?> blk : l) {
+                @SuppressWarnings({"rawtypes", "unchecked"})
+                int n = ((BlockWithTx) blk).getTxs().size();
+                if (n > 0) {
+                    assertEquals(n * S_TX, blk.getSize(), "bloco com tx: tamanho = nTx * s_tx");
+                    reais++;
+                } else if (blk.getSize() > 0) {
+                    alternativos++;
+                }
+            }
+        }
+        assertTrue(reais >= 1 && alternativos >= 1, "real e alternativo observados: " + reais + "/" + alternativos
+                + " alturas=" + porAltura.keySet());
+    }
+
+    /** Sob demanda o cabecalho do CSV do PBFT nao diz mais "Tt nao medido" e o Tt e medido (> 0). */
+    @Test
+    void pbftComDemandaTemTtMedidoNoCsv(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        jabs.example.MVPComparison.main(new String[] {"--protocols=PBFT", "--validators=4", "--trials=1", "--duration=30",
+                "--seed=1", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=STABLE", "--pbft-signature-size=64",
+                "--pbft-message-overhead=10", "--n-semantics=nodes", "--demand-regime=poisson", "--demand-rate-tps=50",
+                "--demand-batch-max=20", "--demand-tx-bytes=512", "--demand-sat-t=3", "--demand-t0=5",
+                "--output=" + tmp.resolve("o"), "--csv-out=" + tmp.resolve("o/r.csv")});
+        String csv = Files.readString(tmp.resolve("o/r.csv"));
+        assertTrue(csv.contains("Tt medido"), "cabecalho declara o Tt medido");
+        assertTrue(!csv.contains("NAO MEDIDO: o PBFT puro nao tem gerador"), "nao afirma o contrario");
+        String linha = csv.lines().filter(l -> l.startsWith("PBFT")).findFirst().orElseThrow();
+        String[] c = linha.split(";");
+        assertTrue(Double.parseDouble(c[c.length - 2].replace(',', '.')) > 0.0, "Tt_avg > 0: " + linha);
     }
 
     /** Pela linha de comando: grava o -demanda.csv; t0 fora da corrida falha antes de rodar; demanda em POS falha alto. */
