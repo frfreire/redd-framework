@@ -726,6 +726,16 @@ class DemandSourceTest {
         assertEquals("NOT_MEASURED", m.get("ThetaStatus"));
     }
 
+    /** 16 amostras em 2 instantes distintos nao bastam (daria t = +inf): nao medido. */
+    @Test
+    void amostrasEmPoucosInstantesNaoSaoMedidas() {
+        List<double[]> q = new ArrayList<>();
+        for (int i = 0; i < 16; i++) {
+            q.add(new double[] {i < 8 ? 60.0 : 90.0, i < 8 ? 5.0 : 9.0});
+        }
+        assertEquals("NOT_MEASURED", DemandRecorder.classify(q, 0, 100, 3.0, new double[2]));
+    }
+
     /** Pela linha de comando: grava o -demanda.csv; t0 fora da corrida falha antes de rodar; demanda em POS falha alto. */
     @Test
     void mainGravaODemandaCsvEValidaAJanela(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {

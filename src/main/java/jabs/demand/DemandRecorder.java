@@ -32,6 +32,7 @@ import java.util.Set;
 public final class DemandRecorder extends AbstractLogger {
     private static final int BATCHES = 8;
     private static final int MIN_SAMPLES = 2 * BATCHES;
+    private static final int MIN_DISTINCT_TIMES = BATCHES;
 
     private final DemandSource<?> source;
     private final Path file;
@@ -90,6 +91,18 @@ public final class DemandRecorder extends AbstractLogger {
     public void logAfterEachEvent(Event event) {
     }
 
+    private static int distinctTimes(List<double[]> s) {
+        int d = 0;
+        double last = Double.NaN;
+        for (double[] x : s) { // amostras em ordem de tempo
+            if (x[0] != last) {
+                d++;
+                last = x[0];
+            }
+        }
+        return d;
+    }
+
     /**
      * Regressao linear simples de y em x (n >= 3): {@code out = {inclinacao, t}}, com {@code t = inclinacao / se} e
      * {@code se = sqrt(SSE / (n-2) / Sxx)}. {@code se = 0}: t = +inf se a inclinacao > 0, senao 0. {@code false} se Sxx = 0.
@@ -130,7 +143,9 @@ public final class DemandRecorder extends AbstractLogger {
      * (batch means) e a regressao e feita sobre (tempo medio, Q media) dos lotes, com {@value #BATCHES}-2 graus de liberdade.
      * {@code out} recebe {inclinacao em Q/s, t}. {@code SATURATED} se inclinacao > 0 e t > tCritico; {@code NOT_MEASURED} com
      * menos de {@value #MIN_SAMPLES} amostras (por exemplo, fila parada sem finalizacao) ou sem variacao de tempo; senao
-     * {@code NOT_SATURATED}. O t e um indicador robusto, nao um nivel de significancia exato.
+     * {@code NOT_SATURATED}. O t e um indicador HEURISTICO, nao um nivel de significancia: o falso SATURATED numa fila estavel varia com a
+     * autocorrelacao e o tamanho da amostra (medido: ~0,1% a 8% a t>6 conforme rho 0,5 a 0,97), logo o limiar vale so para o
+     * (protocolo, carga, duracao) em que foi calibrado; nao e portavel.
      */
     static String classify(List<double[]> q, double t0, double t1, double tCritical, double[] out) {
         double mid = t0 + (t1 - t0) / 2.0;
@@ -141,7 +156,7 @@ public final class DemandRecorder extends AbstractLogger {
             }
         }
         int n = second.size();
-        if (n < MIN_SAMPLES) {
+        if (n < MIN_SAMPLES || distinctTimes(second) < MIN_DISTINCT_TIMES) { // 16 amostras em 2 instantes dariam t = +inf
             return "NOT_MEASURED";
         }
         double[] bx = new double[BATCHES];
@@ -179,8 +194,8 @@ public final class DemandRecorder extends AbstractLogger {
         if (extractionFailed) {
             confRate = -1.0;
         }
-        double slope = st[0];
-        double tStat = st[1];
+        double slope = Double.isNaN(st[0]) ? -1.0 : st[0]; // -1 = nao medido (RM-09), nunca NaN
+        double tStat = Double.isNaN(st[1]) ? -1.0 : st[1];
         double theta = status.equals("SATURATED") ? confRate : -1.0;
         double qEnd = q.isEmpty() ? source.pending() : q.get(q.size() - 1)[1];
         String header = "Seed,Protocol,WindowStart_s,WindowEnd_s,Generated,Taken,NConf,ConfRate_tx_per_s,Q_end,"
