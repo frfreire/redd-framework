@@ -37,11 +37,36 @@ public abstract class Network<N extends Node, NodeType extends Enum<NodeType>> {
         return networkStats.getLatency(nodeTypes.get(from), nodeTypes.get(to));
     };
 
+    /**
+     * Banda por no UNIFORME (ADR-0015 Q17-A, ADR-0012 item 7): quando definida, TODO no criado por esta rede recebe esta banda
+     * (bits/s, subida e descida), qualquer que seja o protocolo. A amostragem original de {@link #networkStats} CONTINUA sendo
+     * chamada e seu valor e descartado, para o fluxo de numeros aleatorios (regioes, paises) nao mudar: so a banda muda de
+     * saida. {@code null} (padrao) = comportamento anterior, byte a byte. A latencia nao e alterada.
+     */
+    private Long uniformBandwidthBps = null;
+
+    /**
+     * @param bps banda uniforme em bits por segundo, ou {@code null} para voltar a banda de {@link #networkStats}
+     * @throws IllegalArgumentException se {@code bps} nao for positivo
+     */
+    public void setUniformBandwidthBps(Long bps) {
+        if (bps != null && bps <= 0L) {
+            throw new IllegalArgumentException("banda uniforme deve ser > 0 bits/s: " + bps);
+        }
+        this.uniformBandwidthBps = bps;
+    }
+
+    public Long getUniformBandwidthBps() {
+        return uniformBandwidthBps;
+    }
+
     public long sampleDownloadBandwidth(NodeType type) {
-        return networkStats.sampleDownloadBandwidth(type);
+        long sampled = networkStats.sampleDownloadBandwidth(type); // sempre chamada: preserva o fluxo aleatorio
+        return uniformBandwidthBps != null ? uniformBandwidthBps : sampled;
     };
     public long sampleUploadBandwidth(NodeType type){
-        return networkStats.sampleUploadBandwidth(type);
+        long sampled = networkStats.sampleUploadBandwidth(type); // sempre chamada: preserva o fluxo aleatorio
+        return uniformBandwidthBps != null ? uniformBandwidthBps : sampled;
     };
 
     public abstract void populateNetwork(Simulator simulator, ConsensusAlgorithmConfig consensusAlgorithmConfig);

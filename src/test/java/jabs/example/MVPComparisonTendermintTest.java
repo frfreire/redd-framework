@@ -213,6 +213,25 @@ class MVPComparisonTendermintTest {
         assertTrue(Files.notExists(out), "n invalido nao deve criar diretorio de saida");
     }
 
+    /** ADR-0015 Q17-A: a flag chega ao cenario do Tendermint (ausente == 100 Mbps da LAN; 5 Mbps muda o resultado). */
+    @Test
+    void flagDeBandaUniformeChegaAoCenarioDoTendermint(@TempDir Path tmp) throws Exception {
+        String[][] extras = {{}, {"--node-bandwidth-mbps=100"}, {"--node-bandwidth-mbps=5"}};
+        String[] csv = new String[3];
+        for (int i = 0; i < 3; i++) {
+            Path out = tmp.resolve("r" + i);
+            List<String> a = new java.util.ArrayList<>(List.of("--protocols=TENDERMINT", "--validators=4", "--trials=1",
+                    "--duration=20.0", "--seed=3", "--output=" + out, "--csv-out=" + out.resolve("mvp-results.csv")));
+            a.addAll(List.of(extras[i]));
+            a.addAll(List.of(TM_FLAGS));
+            MVPComparison.main(a.toArray(new String[0]));
+            csv[i] = String.join(System.lineSeparator(),
+                    Files.readAllLines(out.resolve("mvp-results.csv")).stream().filter(l -> !l.startsWith("#")).toList());
+        }
+        assertEquals(csv[0], csv[1], "100 Mbps explicito == banda da LAN");
+        org.junit.jupiter.api.Assertions.assertNotEquals(csv[0], csv[2], "5 Mbps tem de mudar o resultado do Tendermint");
+    }
+
     @Test
     void executaTendermintEEscreveMetricasNoCsv(@TempDir Path tmp) throws Exception {
         Path out = tmp.resolve("mvp");

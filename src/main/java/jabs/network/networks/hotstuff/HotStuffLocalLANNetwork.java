@@ -47,7 +47,8 @@ public class HotStuffLocalLANNetwork extends Network<HotStuffNode, SingleNodeTyp
 
     /**
      * Cria {@code numNodes} nos (ids 0..n-1, na ordem) e fecha a malha completa. Nao consome aleatoriedade da
-     * rede alem da amostragem de banda/latencia herdada ({@link LAN100MNetworkStats}: banda constante).
+     * rede alem da amostragem de banda/latencia herdada ({@link LAN100MNetworkStats}: banda constante; com {@code --node-bandwidth-mbps} a banda de todos os nos vira a
+     * uniforme, mas a amostragem continua sendo chamada, ADR-0015 Q17-A).
      *
      * @param hotStuffConsensusConfig deve ser um {@link HotStuffConsensusConfig}
      * @throws IllegalArgumentException se o config for nulo, de outro tipo, ou {@code numNodes < 4}

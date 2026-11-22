@@ -206,6 +206,8 @@ public class ByzantineSweep {
         final long baseSeed = Long.parseLong(seedRaw);
         // Q20-A: o limiar de Pdv e so DESCRITIVO (sem veredito, sem parada antecipada) e nao tem padrao (antes 0,5)
         final double maxPdv = Double.parseDouble(requiredPdvLimit(cli));
+        // Q17-A: banda por no uniforme, opcional (ausente = a de cada tipo); lida antes de gravar qualquer coisa
+        final Long uniformBandwidthBps = MVPComparison.parseNodeBandwidthBps(cli);
         double duration = Double.parseDouble(cli.getOrDefault("duration", "600"));
         String type = cli.getOrDefault("type", "VOTING").toUpperCase(Locale.ROOT);
         ByzantineConfig.AttackType attack = resolveAttack(type, cli.get("attack"));
@@ -353,6 +355,7 @@ public class ByzantineSweep {
                                 scenario.setLeaderPolicy(pbftLeaderPolicy(cli));
                                 Files.createDirectories(Paths.get(tmp).getParent());
                                 scenario.addMetricsLogger(tmp, metrics);
+                                scenario.setUniformBandwidthBps(uniformBandwidthBps);
                                 scenario.run();
                                 break;
                             }
@@ -374,6 +377,7 @@ public class ByzantineSweep {
                                         .toString();
                                 Files.createDirectories(Paths.get(tmp).getParent());
                                 scenario.addMetricsLogger(tmp, metrics);
+                                scenario.setUniformBandwidthBps(uniformBandwidthBps);
                                 scenario.run();
                                 break;
                             }
@@ -396,6 +400,7 @@ public class ByzantineSweep {
                                         .toString();
                                 Files.createDirectories(Paths.get(tmp).getParent());
                                 scenario.addMetricsLogger(tmp, metrics);
+                                scenario.setUniformBandwidthBps(uniformBandwidthBps);
                                 scenario.run();
                                 break;
                             }
@@ -423,6 +428,7 @@ public class ByzantineSweep {
                                     .toString();
                                 Files.createDirectories(Paths.get(tmp).getParent());
                                 scenario.addMetricsLogger(tmp, metrics);
+                                scenario.setUniformBandwidthBps(uniformBandwidthBps);
                                 scenario.run();
                                 break;
                                 }
@@ -446,6 +452,7 @@ public class ByzantineSweep {
                                         .toString();
                                 Files.createDirectories(Paths.get(tmp).getParent());
                                 scenario.addMetricsLogger(tmp, metrics);
+                                scenario.setUniformBandwidthBps(uniformBandwidthBps);
                                 scenario.run();
                                 break;
                             }
@@ -604,7 +611,7 @@ public class ByzantineSweep {
 
     /** Flags que o programa le (as demais sao ignoradas com aviso no stderr). Array: sem colecao hash nem classe nova. */
     private static final String[] KNOWN = {"validators", "max-byz", "trials", "duration", "type", "attack",
-            "enable-tx", "tx-interval", "out", "seed", "turn-length", "epoch-length", "max-pdv-pct", "pbft-max-future-horizon", "pbft-leader-policy",
+            "enable-tx", "tx-interval", "out", "seed", "node-bandwidth-mbps", "turn-length", "epoch-length", "max-pdv-pct", "pbft-max-future-horizon", "pbft-leader-policy",
             NetworkSizing.FLAG, ByzantineConfig.ALLOW_BEYOND_BFT_THRESHOLD};
 
     /** Flags aceitas, como conjunto (para testes e mensagens). */
