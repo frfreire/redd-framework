@@ -168,21 +168,41 @@ public class EnhancedBlockFinalizationLogger extends AbstractCSVLogger {
         if (!cnodeSupported()) {
             return new String[] {"-1", "-1"};
         }
-        long best = -1;
-        int bestId = -1;
-        for (Object o : this.scenario.getNetwork().getAllNodes()) {
-            Node n = (Node) o;
+        java.util.List<?> nodes = this.scenario.getNetwork().getAllNodes();
+        int[] ids = new int[nodes.size()];
+        long[] values = new long[nodes.size()];
+        for (int i = 0; i < ids.length; i++) {
+            Node n = (Node) nodes.get(i);
             jabs.network.node.LinkLoadCounters counters = n.getNodeNetworkInterface().getLoadCounters();
             if (counters == null) {
                 throw new IllegalStateException("registro de carga anexado, mas o no " + n.nodeID + " nao tem contadores");
             }
-            long v = counters.getNamedSentForHeight(height);
-            if (v > best || (v == best && n.nodeID < bestId)) {
-                best = v;
-                bestId = n.nodeID;
+            ids[i] = n.nodeID;
+            values[i] = counters.getNamedSentForHeight(height);
+        }
+        long[] argmax = maxComMenorId(ids, values);
+        return new String[] {Long.toString(argmax[0]), Long.toString(argmax[1])};
+    }
+
+    /**
+     * Maximo de {@code values} e o {@code NodeID} de quem o tem; em empate, o MENOR NodeID, qualquer que seja a ordem dos nos
+     * (ADR-0012 RM-02). Pura: arrays e comparacoes, sem colecao nem hash.
+     *
+     * @return {@code {maximo, nodeId}}
+     */
+    static long[] maxComMenorId(int[] ids, long[] values) {
+        if (ids.length != values.length || ids.length == 0) {
+            throw new IllegalArgumentException("ids e values devem ter o mesmo tamanho > 0");
+        }
+        long best = -1;
+        int bestId = -1;
+        for (int i = 0; i < ids.length; i++) {
+            if (values[i] > best || (values[i] == best && ids[i] < bestId)) {
+                best = values[i];
+                bestId = ids[i];
             }
         }
-        return new String[] {Long.toString(best), Integer.toString(bestId)};
+        return new long[] {best, bestId};
     }
 
     /** Rodada 4 do D2: coluna so-consenso da autoentrega existe so no PBFT (aditiva, depois de Cb_autoentrega_B). */
