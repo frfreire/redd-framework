@@ -30,6 +30,13 @@ public class Simulator {
      */
     private long insertedEvents = 0;
 
+    /** Fonte de demanda (ADR-0013); {@code null} = sem demanda, blocos como sempre. */
+    private jabs.demand.DemandSource<?> demandSource;
+
+    public jabs.demand.DemandSource<?> getDemandSource() { return demandSource; }
+
+    public void setDemandSource(jabs.demand.DemandSource<?> demandSource) { this.demandSource = demandSource; }
+
     /**
      * @param event  The event
      * @param time   Simulation execution time of the event
