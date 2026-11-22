@@ -133,8 +133,9 @@ class ByzantineSweepAutoentregaCsvTest {
      */
     @Test
     void coluna_trialsPdvAcimaDoLimiar_so_conta_pdv_acima_do_limiar_fim_a_fim() throws IOException {
-        for (String[] caso : new String[][] {{"1e9", "0"}, {"-1", "1"}}) {
-            Path out = tmp.resolve("lim" + caso[1]).resolve("s.csv");
+        // {"0","0"}: Pdv == limiar nao conta (> estrito) e prova que a coluna le o Pdv (blocos > 0 mas Pdv = 0)
+        for (String[] caso : new String[][] {{"1e9", "0"}, {"0", "0"}, {"-1", "1"}}) {
+            Path out = tmp.resolve("lim" + caso[0]).resolve("s.csv");
             ByzantineSweep.run(new String[] {"--type=VOTING", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=ROTATING",
                     "--validators=10", "--max-byz=1", "--trials=1", "--duration=40", "--attack=EQUIVOCATION", "--seed=1",
                     "--max-pdv-pct=" + caso[0], "--out=" + out});

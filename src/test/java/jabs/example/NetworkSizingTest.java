@@ -208,7 +208,7 @@ class NetworkSizingTest {
         assertThrows(IllegalArgumentException.class, () -> MVPComparison.main(new String[]{
                 "--protocols=AMBIFY", "--validators=1", "--trials=1", "--seed=1", "--n-semantics=nodes", "--output=" + tmp.resolve("c")}));
         assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(new String[]{
-                "--type=POS", "--validators=10", "--trials=1", "--seed=1", "--max-pdv-pct=0.5", "--n-semantics=x", "--out=" + tmp.resolve("d.csv")}));
+                "--type=POS", "--validators=10", "--max-byz=0", "--trials=1", "--seed=1", "--max-pdv-pct=0.5", "--n-semantics=x", "--out=" + tmp.resolve("d.csv")}));
         assertThrows(IllegalArgumentException.class, () -> ByzantineSweep.run(new String[]{
                 "--type=POSA", "--validators=1", "--trials=1", "--seed=1", "--max-pdv-pct=0.5", "--n-semantics=nodes", "--out=" + tmp.resolve("e.csv")}));
         assertFalse(Files.exists(tmp.resolve("a")) || Files.exists(tmp.resolve("a2")) || Files.exists(tmp.resolve("a3"))
