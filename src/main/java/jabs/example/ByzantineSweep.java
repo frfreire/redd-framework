@@ -196,6 +196,11 @@ public class ByzantineSweep {
 
     static void run(String[] args) throws IOException {
         java.util.Map<String, String> cli = parseArgs(args);
+        for (String k : cli.keySet()) {
+            if (k.startsWith("demand-")) {
+                throw new IllegalArgumentException("--" + k + " nao e suportada pelo ByzantineSweep (a demanda so existe no MVPComparison)");
+            }
+        }
         // N1: semantica do n. Ausente = legacy (comportamento anterior); valor invalido falha alto (a unica validacao nova de flag).
         // Booleano, nao enum, e sem classe nova no modo legacy: ver "Rodada 2" no README da N1.
         final boolean nodesMode = isNodesMode(cli.get(NetworkSizing.FLAG));

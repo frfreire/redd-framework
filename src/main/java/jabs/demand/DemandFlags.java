@@ -10,8 +10,8 @@ import java.util.Map;
 /**
  * Flags da demanda (ADR-0013), todas opcionais em bloco: nenhuma {@code --demand-*} = sem demanda (saida de sempre).
  * Com {@code --demand-regime} (poisson|mmpp2) sao obrigatorias, sem padrao: {@code --demand-rate-tps} (taxa media, tx/s),
- * {@code --demand-batch-max} (L; so PBFT, HotStuff/Tendermint usam o lote do proprio config) e {@code --demand-tx-bytes}
- * (s_tx; so PBFT, os outros usam o tx-size do config). MMPP-2 exige tambem {@code --demand-mmpp-eta},
+ * {@code --demand-batch-max} (L) e {@code --demand-tx-bytes} (s_tx): obrigatorias com PBFT; em HotStuff/Tendermint
+ * o lote e o s_tx vem do config ({@code --hs-*}/{@code --tm-*}) e a flag, se dada, tem de COINCIDIR (senao falha alto). MMPP-2 exige tambem {@code --demand-mmpp-eta},
  * {@code --demand-window-s} e {@code --demand-period-s}. Suporta PBFT, HOTSTUFF e TENDERMINT (Casper e Parlia: S1b).
  */
 public final class DemandFlags {
@@ -62,8 +62,10 @@ public final class DemandFlags {
         }
         boolean mmpp = regime.equals("mmpp2");
         double rate = dbl(cli, "demand-rate-tps");
-        int batch = (int) lng(cli, "demand-batch-max");
-        int txBytes = protocols.contains("PBFT") ? (int) lng(cli, "demand-tx-bytes") : 0;
+        boolean pbft = protocols.contains("PBFT");
+        // HS/TM usam o lote e o tx-size do proprio config: a flag so e obrigatoria com PBFT e, se dada, tem de coincidir
+        int batch = (pbft || cli.containsKey("demand-batch-max")) ? Math.toIntExact(lng(cli, "demand-batch-max")) : -1;
+        int txBytes = (pbft || cli.containsKey("demand-tx-bytes")) ? Math.toIntExact(lng(cli, "demand-tx-bytes")) : -1;
         if (!mmpp) {
             for (String f : new String[] {"demand-mmpp-eta", "demand-window-s", "demand-period-s"}) {
                 if (cli.containsKey(f)) {
@@ -77,7 +79,7 @@ public final class DemandFlags {
         if (mmpp && (!(eta > 0 && eta < 1) || !(w > 0) || !(per > w))) {
             throw new IllegalArgumentException("mmpp2 exige 0<eta<1 e 0<window-s<period-s");
         }
-        if (!(rate > 0) || Double.isInfinite(rate) || batch < 1 || (protocols.contains("PBFT") && txBytes < 1)) {
+        if (!(rate > 0) || Double.isInfinite(rate) || (batch != -1 && batch < 1) || (txBytes != -1 && txBytes < 1)) {
             throw new IllegalArgumentException("--demand-rate-tps > 0, --demand-batch-max >= 1 e --demand-tx-bytes >= 1");
         }
         double t0 = dbl(cli, "demand-t0");
@@ -116,9 +118,11 @@ public final class DemandFlags {
                 src = build(sim, x -> new PBFTTx(txBytes, 32), batchMax, s);
                 break;
             case "HOTSTUFF":
+                coincide(protocol, cfgTxBytes, cfgBatchMax);
                 src = build(sim, x -> TransactionFactory.sampleHotStuffTransaction(cfgTxBytes), cfgBatchMax, s);
                 break;
             case "TENDERMINT":
+                coincide(protocol, cfgTxBytes, cfgBatchMax);
                 src = build(sim, x -> TransactionFactory.sampleTendermintTransaction(cfgTxBytes), cfgBatchMax, s);
                 break;
             default:
@@ -126,6 +130,18 @@ public final class DemandFlags {
         }
         src.start();
         return src;
+    }
+
+    /** HS/TM usam o lote e o s_tx do config; flag de demanda dada e diferente seria ignorada em silencio: falha alto. */
+    private void coincide(String protocol, int cfgTxBytes, int cfgBatchMax) {
+        if (batchMax != -1 && batchMax != cfgBatchMax) {
+            throw new IllegalArgumentException("--demand-batch-max=" + batchMax + " difere do lote do config de " + protocol
+                    + " (" + cfgBatchMax + "): em " + protocol + " o lote vem de --hs-batch-size/--tm-batch-size");
+        }
+        if (txBytes != -1 && txBytes != cfgTxBytes) {
+            throw new IllegalArgumentException("--demand-tx-bytes=" + txBytes + " difere do tx-size do config de " + protocol
+                    + " (" + cfgTxBytes + ")");
+        }
     }
 
     private <T extends jabs.ledgerdata.Tx<T>> DemandSource<T> build(Simulator sim, java.util.function.IntFunction<T> f,

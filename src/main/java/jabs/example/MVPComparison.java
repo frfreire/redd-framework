@@ -151,7 +151,7 @@ public class MVPComparison {
         // Initialize CSV file with header
         java.util.List<String> cbHeaderLines = joinLines(beyondLines, fixtureLines);
         initializeCSV(csvOut, nodesMode, sizingLines, joinLines(joinLines(attackLines(hotStuffAttack, hotStuffByzantineCount, attackCapableNames(protocolList)),
-                cbHeaderLines), pbftTtLines(protocolList)));
+                cbHeaderLines), pbftTtLines(protocolList, demand != null)));
         // HS-CB-fase2 (parte A): colunas ADITIVAS de C_B (soma da rede e estatisticas) so para HOTSTUFF/TENDERMINT, num
         // SEGUNDO arquivo (mvp-results-cb.csv, ao lado do mvp-results.csv). Sem esses protocolos o arquivo nem e criado:
         // a saida dos demais e byte a byte a de antes (mvp-results.csv nunca muda).
@@ -199,7 +199,7 @@ public class MVPComparison {
                             metrics.getAverageTrafficPerBlock(),
                             metrics.getAverageTransactionConfirmationLatency()
                         );
-                        if ("PBFT".equals(normalizeProtocol(protocol))) {
+                        if ("PBFT".equals(normalizeProtocol(protocol)) && demand == null) { // com demanda o Tt (finalizacao - chegada) e medido
                             acc.markTtNotMeasured(); // PBFT puro sem gerador de transacoes: Tt = -1, nunca zero
                         }
                         acc.addSelfDelivery(metrics.getAverageSelfDeliveryBytesPerBlock(),
@@ -826,8 +826,16 @@ public class MVPComparison {
 
     /** Linha '#' que declara Tt nao medido do PBFT puro; vazia (sem alocar) quando PBFT nao esta na lista. */
     static java.util.List<String> pbftTtLines(java.util.List<String> protocols) {
+        return pbftTtLines(protocols, false);
+    }
+
+    static java.util.List<String> pbftTtLines(java.util.List<String> protocols, boolean comDemanda) {
         for (String protocol : protocols) {
             if ("PBFT".equals(normalizeProtocol(protocol))) {
+                if (comDemanda) {
+                    return java.util.List.of("# PBFT: Tt medido (finalizacao - chegada da transacao, inclui a espera na fila da demanda; ADR-0013). "
+                            + "Nao entram no Tt as transacoes ainda na fila no fim da corrida nem as de bloco abandonado (censura a direita).");
+                }
                 return java.util.List.of("# PBFT: Tt_avg e Tt_std = -1 (NAO MEDIDO: o PBFT puro nao tem gerador de transacoes; nunca zero). "
                         + "Tb e Cb sao medidos; a soma da rede por altura esta em mvp-results-cb.csv.");
             }

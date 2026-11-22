@@ -20,7 +20,13 @@ import java.util.function.IntFunction;
  * (finalizacao - chegada) inclui a espera na fila. Sem esta classe ligada ao {@link Simulator}, nada muda.
  *
  * <p>Desvios declarados do ADR-0013 (decisao 2): a fila e global (nao por no) e nao ha trafego de difusao de
- * transacoes; o ritmo dos blocos e o do protocolo (nao ha fechamento por tempo T).
+ * transacoes; o ritmo dos blocos e o do protocolo (nao ha fechamento por tempo T); transacoes tiradas para um bloco
+ * que nao finaliza (equivocacao, troca de visao) NAO voltam a fila. O Tt, portanto, e censurado a direita: nao conta as
+ * que ficam na fila no fim da corrida nem as de bloco abandonado (sob ataque isso infla ou deforma o Tt; declarar nos resultados).
+ *
+ * <p>Aleatoriedade: {@link java.util.Random} PROPRIO (semente do trial ^ sal), fora do {@code RandomnessEngine}, de proposito
+ * (ADR-0013 d.1): o fluxo da demanda nao consome nem desloca o fluxo da rede. Isso vale so para o FLUXO da demanda: variar a
+ * taxa muda tamanhos de bloco, atrasos e numero de mensagens, e portanto o que o {@code RandomnessEngine} da rede sorteia depois.
  */
 public final class DemandSource<T extends Tx<T>> {
     private final Simulator simulator;
@@ -37,7 +43,7 @@ public final class DemandSource<T extends Tx<T>> {
     private long taken = 0;
     private boolean started = false;
 
-    private DemandSource(Simulator simulator, IntFunction<T> txFactory, int batchMax, long seed,
+    private DemandSource(Simulator simulator, IntFunction<T> txFactory, int batchMax, Random rng,
                          double lambda1, double lambda2, double sigma1, double sigma2, int initialState) {
         if (simulator == null || txFactory == null) {
             throw new IllegalArgumentException("simulator e txFactory obrigatorios");
@@ -48,7 +54,7 @@ public final class DemandSource<T extends Tx<T>> {
         this.simulator = simulator;
         this.txFactory = txFactory;
         this.batchMax = batchMax;
-        this.rng = new Random(seed);
+        this.rng = rng;
         this.lambda1 = lambda1;
         this.lambda2 = lambda2;
         this.sigma1 = sigma1;
@@ -60,7 +66,7 @@ public final class DemandSource<T extends Tx<T>> {
     public static <T extends Tx<T>> DemandSource<T> poisson(Simulator sim, IntFunction<T> txFactory, int batchMax,
                                                             long seed, double ratePerSecond) {
         requirePositive(ratePerSecond, "ratePerSecond");
-        return new DemandSource<>(sim, txFactory, batchMax, seed, ratePerSecond, 0.0, 0.0, 0.0, 0);
+        return new DemandSource<>(sim, txFactory, batchMax, new Random(seed), ratePerSecond, 0.0, 0.0, 0.0, 0);
     }
 
     /**
@@ -84,14 +90,20 @@ public final class DemandSource<T extends Tx<T>> {
         double l1 = (1.0 - eta) * meanRate * periodS / (periodS - windowS);
         double s2 = 1.0 / windowS;
         double s1 = 1.0 / (periodS - windowS);
-        int init = new Random(seed ^ 0x5DEECE66DL).nextDouble() < windowS / periodS ? 1 : 0;
-        return new DemandSource<>(sim, txFactory, batchMax, seed, l1, l2, s1, s2, init);
+        Random r = new Random(seed);
+        int init = r.nextDouble() < windowS / periodS ? 1 : 0; // 1o sorteio do PROPRIO fluxo (estado inicial estacionario)
+        return new DemandSource<>(sim, txFactory, batchMax, r, l1, l2, s1, s2, init);
     }
 
     private static void requirePositive(double v, String nome) {
         if (!(v > 0.0) || Double.isInfinite(v)) {
             throw new IllegalArgumentException(nome + " deve ser finito e > 0: " + v);
         }
+    }
+
+    /** So para teste: o estado inicial do MMPP-2 e a rajada (estado 2)? */
+    boolean inBurst() {
+        return state == 1;
     }
 
     /** Liga a fonte ao simulador e agenda a primeira chegada. Idempotente nao: chamar duas vezes e erro. */
