@@ -95,6 +95,7 @@ public class MVPComparison {
         int trials = Integer.parseInt(requiredRunFlag(cli, "trials"));
         double defaultDuration = Double.parseDouble(cli.getOrDefault("duration", "600"));
         long baseSeed = Long.parseLong(requiredRunFlag(cli, "seed"));
+        uniformBandwidthBps = parseNodeBandwidthBps(cli); // ADR-0015 Q17-A: opcional; ausente = banda de cada protocolo (sempre reatribuido)
         String outputRoot = cli.getOrDefault("output", "output/mvp-validation");
         String csvOut = cli.getOrDefault("csv-out", outputRoot + "/mvp-results.csv");
         boolean enableTransactions = Boolean.parseBoolean(cli.getOrDefault("enable-tx", "true"));
@@ -243,7 +244,7 @@ public class MVPComparison {
     }
 
     /** Flags que o programa le (as demais sao ignoradas com aviso no stderr). Array: sem colecao hash nem classe nova. */
-    private static final String[] KNOWN = {"validators", "protocols", "trials", "duration", "durations", "seed",
+    private static final String[] KNOWN = {"validators", "protocols", "trials", "duration", "durations", "seed", "node-bandwidth-mbps",
             "output", "csv-out", "enable-tx", "tx-interval", NetworkSizing.FLAG, "load-record", "load-record-t0",
             "tm-propose-timeout", "tm-propose-delta", "tm-prevote-timeout", "tm-prevote-delta",
             "tm-precommit-timeout", "tm-precommit-delta", "tm-batch-size", "tm-tx-size", "tm-message-overhead",
@@ -396,6 +397,37 @@ public class MVPComparison {
             throw new IllegalArgumentException("--" + flag + " e obrigatorio e nao tem valor padrao (ADR-0015 Q26-A)");
         }
         return value;
+    }
+
+    /** Banda por no uniforme (bits/s) desta execucao, ou {@code null}; lida em {@code main} e aplicada a cada cenario (ADR-0015 Q17-A). */
+    private static Long uniformBandwidthBps = null;
+
+    /**
+     * {@code --node-bandwidth-mbps=<Mbps>} (OPCIONAL, ADR-0015 Q17-A): banda por no UNIFORME (subida e descida) para todos os nos
+     * de todos os protocolos. Ausente = cada protocolo usa a sua banda (comportamento anterior, byte a byte). O valor de W_no
+     * e a definir com o humano; nenhum numero e embutido aqui. Aceita decimais; deve ser finito e > 0.
+     *
+     * @return bits por segundo, ou {@code null} se a flag estiver ausente
+     * @throws IllegalArgumentException se a flag estiver em branco, nao for numerica ou nao for positiva
+     */
+    static Long parseNodeBandwidthBps(java.util.Map<String, String> cli) {
+        String raw = cli.get("node-bandwidth-mbps");
+        if (raw == null) {
+            return null;
+        }
+        if (raw.isBlank()) {
+            throw new IllegalArgumentException("--node-bandwidth-mbps em branco: escreva um valor em Mbps (> 0) ou omita a flag");
+        }
+        double mbps;
+        try {
+            mbps = Double.parseDouble(raw.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("--node-bandwidth-mbps invalido: '" + raw + "'", e);
+        }
+        if (!(mbps > 0.0) || Double.isInfinite(mbps) || Math.round(mbps * 1_000_000.0) <= 0L) {
+            throw new IllegalArgumentException("--node-bandwidth-mbps deve ser finito e > 0 (Mbps): '" + raw + "'");
+        }
+        return Math.round(mbps * 1_000_000.0);
     }
 
     private static String requiredCliValue(java.util.Map<String, String> cli, String flag) {
@@ -1361,6 +1393,7 @@ public class MVPComparison {
             attachLoadRecorder(scenario, "ARQ", seed, outputPath);
             System.out.println(
                     "Running Arq-REDD+ HYBRID (" + totalValidators + " honest nodes) ...");
+            scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();
             metrics = scenario.getMetrics();
             if (byzantine != null && metrics.getBlockCount() == 0) {
@@ -1407,6 +1440,7 @@ public class MVPComparison {
         scenario.addMetricsLogger(outputPath, metrics);
         attachLoadRecorder(scenario, "DAGSPER", seed, outputPath);
         System.out.println("Running DAGsper scenario (" + numNodes + " nodes, " + miners + " miners, seed=" + seed + ") ...");
+        scenario.setUniformBandwidthBps(uniformBandwidthBps);
         scenario.run();
         metrics = scenario.getMetrics();
         printScenarioFinilizedMetrics(metrics);
@@ -1431,6 +1465,7 @@ public class MVPComparison {
         scenario.addMetricsLogger(outputPath);
         attachLoadRecorder(scenario, "PBFT", seed, outputPath);
         System.out.println("Running PBFT scenario (" + numNodes + " validators, seed=" + seed + ") ...");
+        scenario.setUniformBandwidthBps(uniformBandwidthBps);
         scenario.run();
         SimulationMetrics metrics = scenario.getMetrics();
         metrics.setCbRede(CbRedeMedida.medir(scenario.getNetwork().getAllNodes(), metrics));
@@ -1455,6 +1490,7 @@ public class MVPComparison {
         scenario.addMetricsLogger(outputPath);
         attachLoadRecorder(scenario, "TENDERMINT", seed, outputPath);
         System.out.println("Running Tendermint scenario (" + numNodes + " validators, seed=" + seed + ") ...");
+        scenario.setUniformBandwidthBps(uniformBandwidthBps);
         scenario.run();
         SimulationMetrics metrics = scenario.getMetrics();
         metrics.setCbRede(CbRedeMedida.medir(scenario.getNetwork().getAllNodes(), metrics)); // HS-CB-fase2
@@ -1486,6 +1522,7 @@ public class MVPComparison {
         scenario.addMetricsLogger(outputPath);
         attachLoadRecorder(scenario, "HOTSTUFF", seed, outputPath);
         System.out.println("Running HotStuff scenario (" + numNodes + " validators, seed=" + seed + ") ...");
+        scenario.setUniformBandwidthBps(uniformBandwidthBps);
         scenario.run();
         SimulationMetrics metrics = scenario.getMetrics();
         metrics.setCbRede(CbRedeMedida.medir(scenario.getNetwork().getAllNodes(), metrics)); // HS-CB-fase2
@@ -1518,6 +1555,7 @@ public class MVPComparison {
             scenario.addMetricsLogger(outputPath, metrics);
             attachLoadRecorder(scenario, "MCO2", seed, outputPath);
             System.out.println("Running MCO2 scenario (" + numStakeholders + " nodes) ...");
+            scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();
             printBuiltNetwork(scenario, sizing, nodesMode, numStakeholders);
             metrics = scenario.getMetrics();
@@ -1547,6 +1585,7 @@ public class MVPComparison {
             scenario.AddNewLogger(new BlockFinalizationLogger(Paths.get(outputPath.replace(".csv", "-basic-log.csv"))));
             attachLoadRecorder(scenario, "TREE", seed, outputPath);
             System.out.println("Running TreeCycle scenario (" + numStakeholders + " nodes) ...");
+            scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();
             printBuiltNetwork(scenario, sizing, nodesMode, numStakeholders);
             metrics = scenario.getMetrics();
@@ -1576,6 +1615,7 @@ public class MVPComparison {
             scenario.addMetricsLogger(outputPath, metrics);
             attachLoadRecorder(scenario, "AMBIFY", seed, outputPath);
             System.out.println("Running Ambify (Parlia) scenario (" + numStakeholders + " nodes) ...");
+            scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();
             printBuiltNetwork(scenario, sizing, nodesMode, numStakeholders);
             metrics = scenario.getMetrics();
@@ -1606,6 +1646,7 @@ public class MVPComparison {
             scenario.addMetricsLogger(outputPath, metrics);
             attachLoadRecorder(scenario, "OFFSET", seed, outputPath);
             System.out.println("Running Offset Bitcoin scenario (" + numStakeholders + " nodes) ...");
+            scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();
             metrics = scenario.getMetrics();
             printScenarioFinilizedMetrics(metrics);
@@ -1635,6 +1676,7 @@ public class MVPComparison {
             scenario.addMetricsLogger(outputPath, metrics);
             attachLoadRecorder(scenario, "EARTH", seed, outputPath);
             System.out.println("Running Earth Dollar scenario (" + numStakeholders + " nodes) ...");
+            scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();
             metrics = scenario.getMetrics();
             printScenarioFinilizedMetrics(metrics);

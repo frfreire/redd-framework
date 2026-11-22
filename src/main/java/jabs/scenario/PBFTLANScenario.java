@@ -69,6 +69,7 @@ public class PBFTLANScenario extends AbstractScenario {
         if (leaderPolicy == null) {
             throw new IllegalStateException("leaderPolicy e obrigatorio e nao tem padrao: chame setLeaderPolicy(...)");
         }
+        applyUniformBandwidth(network);
         network.populateNetwork(this.simulator, this.numNodes, new PBFTConsensusConfig(maxFutureHorizon, leaderPolicy));
     }
 

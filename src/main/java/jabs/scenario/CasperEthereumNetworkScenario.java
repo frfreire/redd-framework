@@ -68,6 +68,7 @@ public class CasperEthereumNetworkScenario extends AbstractScenario {
         CasperFFGGlobalBlockchainNetwork<?> ethereumNetwork = new CasperFFGGlobalBlockchainNetwork<>(randomnessEngine, this.checkpointSpace,
                 new EthereumProofOfWorkGlobalNetworkStats6Regions(randomnessEngine));
         this.network = ethereumNetwork;
+        applyUniformBandwidth(ethereumNetwork);
         ethereumNetwork.populateNetwork(simulator, this.numOfMiners, this.numOfStakeholders,
                 new CasperFFGConfig(EthereumBlock.generateGenesisBlock(ETHEREUM_DIFFICULTY_2022),
                         this.averageBlockInterval, this.checkpointSpace, this.numOfStakeholders));

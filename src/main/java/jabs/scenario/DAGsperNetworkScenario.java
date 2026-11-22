@@ -126,6 +126,7 @@ public class DAGsperNetworkScenario extends AbstractScenario {
         DAGsperGlobalBlockchainNetwork<?> dagsperNetwork = new DAGsperGlobalBlockchainNetwork<>(randomnessEngine,
                 this.checkpointSpace, new EthereumProofOfWorkGlobalNetworkStats6Regions(randomnessEngine));
         this.network = dagsperNetwork;
+        applyUniformBandwidth(dagsperNetwork);
         dagsperNetwork.populateNetwork(simulator, this.numOfMiners, this.numOfNonMiners,
                 new DAGsperConfig<>(EthereumBlock.generateGenesisBlock(ETHEREUM_DIFFICULTY_2022),
                         this.averageBlockInterval, this.checkpointSpace, totalNodes()));

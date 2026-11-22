@@ -78,6 +78,7 @@ public class TendermintLANScenario extends AbstractScenario {
     protected void createNetwork() {
         TendermintLocalLANNetwork tendermintNetwork = new TendermintLocalLANNetwork(randomnessEngine);
         this.network = tendermintNetwork;
+        applyUniformBandwidth(tendermintNetwork);
         tendermintNetwork.populateNetwork(this.simulator, this.numNodes, this.config);
         if (this.byzantineConfig != null) {
             // Sem try/catch: ataque que o Tendermint nao implementa falha alto aqui (criterio 4).

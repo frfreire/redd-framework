@@ -35,6 +35,7 @@ public class SnowLANScenario extends AbstractScenario{
     @Override
     public void createNetwork() {
         network = new SnowLocalLANNetwork(randomnessEngine);
+        applyUniformBandwidth(network);
         network.populateNetwork(this.simulator, this.numNodes, new SnowConsensusConfig());
     }
 
