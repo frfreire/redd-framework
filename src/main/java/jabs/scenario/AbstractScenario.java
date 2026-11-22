@@ -20,6 +20,26 @@ public abstract class AbstractScenario {
      * network which is being used for simulation
      */
     protected Network network;
+
+    /** Banda por no uniforme (bits/s) a aplicar na rede antes de popula-la; {@code null} = a da propria rede (ADR-0015 Q17-A). */
+    private Long uniformBandwidthBps = null;
+
+    /**
+     * Define a banda por no uniforme (bits/s) de TODOS os nos deste cenario, qualquer que seja o protocolo; {@code null} mantem
+     * a banda original. Deve ser chamado antes de {@link #run()}.
+     */
+    public void setUniformBandwidthBps(Long bps) {
+        if (bps != null && bps <= 0L) {
+            throw new IllegalArgumentException("banda uniforme deve ser > 0 bits/s: " + bps);
+        }
+        this.uniformBandwidthBps = bps;
+    }
+
+    /** Chamado pelo {@code createNetwork} de cada cenario, entre criar a rede e popula-la. */
+    @SuppressWarnings({"rawtypes"})
+    protected void applyUniformBandwidth(Network net) {
+        net.setUniformBandwidthBps(uniformBandwidthBps);
+    }
     protected Simulator simulator;
     protected RandomnessEngine randomnessEngine;
     protected List<AbstractLogger> loggers = new ArrayList<>();

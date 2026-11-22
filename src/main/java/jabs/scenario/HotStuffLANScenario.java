@@ -110,6 +110,7 @@ public class HotStuffLANScenario extends AbstractScenario {
     protected void createNetwork() {
         HotStuffLocalLANNetwork hotStuffNetwork = new HotStuffLocalLANNetwork(randomnessEngine);
         this.network = hotStuffNetwork;
+        applyUniformBandwidth(hotStuffNetwork);
         hotStuffNetwork.populateNetwork(this.simulator, this.numNodes, this.config);
         if (this.byzantineConfig != null) {
             // Sem try/catch: ataque que o HotStuff nao implementa falha alto aqui.

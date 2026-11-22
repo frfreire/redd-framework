@@ -111,6 +111,7 @@ public class BitcoinGlobalNetworkScenario extends AbstractScenario {
             BitcoinGlobalProofOfWorkNetwork<?> bitcoinNetwork = new BitcoinGlobalProofOfWorkNetwork<>
                     (randomnessEngine, new BitcoinProofOfWorkGlobalNetworkStats86Countries(randomnessEngine));
             this.network = bitcoinNetwork;
+            applyUniformBandwidth(bitcoinNetwork);
             bitcoinNetwork.populateNetwork(simulator, this.numMiners, this.numNodes,
                     new NakamotoConsensusConfig(BitcoinBlockWithoutTx.generateGenesisBlock(BITCOIN_DIFFICULTY_2022),
                             this.averageBlockInterval, this.confirmationDepth));
@@ -118,6 +119,7 @@ public class BitcoinGlobalNetworkScenario extends AbstractScenario {
             BitcoinGlobalProofOfWorkNetworkWithoutTx<?> bitcoinNetwork = new BitcoinGlobalProofOfWorkNetworkWithoutTx<>
                     (randomnessEngine, new BitcoinProofOfWorkGlobalNetworkStats86Countries(randomnessEngine));
             this.network = bitcoinNetwork;
+            applyUniformBandwidth(bitcoinNetwork);
             bitcoinNetwork.populateNetwork(simulator, this.numMiners, this.numNodes,
                     new NakamotoConsensusConfig(BitcoinBlockWithoutTx.generateGenesisBlock(BITCOIN_DIFFICULTY_2022),
                             this.averageBlockInterval, this.confirmationDepth));
