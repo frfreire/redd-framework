@@ -28,14 +28,22 @@ import jabs.network.node.nodes.PeerBlockchainNode;
  * Tendermint NAO nomeiam, e seus bytes ficam no contador "nao atribuido" do no (dentro de S_i e de U, fora de qualquer
  * C_no(b)).
  *
- * <p>O anuncio por hash ({@code InvMessage}) nomearia bloco no ADR-0012 RM-02, mas PBFT, HotStuff e Tendermint nao o emitem; por
- * isso NAO esta implementado aqui (se um protocolo com InvMessage entrar em {@link #supports}, tratar nesta funcao).
+ * <p>O anuncio por hash ({@code InvMessage}) nomearia bloco no ADR-0012 RM-02, mas carrega so o hash (a funcao pura nao
+ * mapeia hash para altura) e PBFT, HotStuff e Tendermint nao o emitem. DESVIO DECLARADO: Casper e Parlia emitem Inv e
+ * RequestData, que ficam como nao atribuidos (no MCO2 ~99,5% dos bytes enviados sao nao atribuidos: gossip de tx e Inv).
  *
- * <p>Atribuicao implementada para PBFT, HotStuff, Tendermint, Casper FFG e Parlia ({@link #supports(Node)}; os dois ultimos: S3, bloco por {@code DataMessage} e voto; {@code InvMessage}, {@code RequestDataMessage} e gossip de tx ficam como nao atribuido); nos demais protocolos o registro
+ * <p>Atribuicao implementada para PBFT, HotStuff, Tendermint, Casper FFG e Parlia (S3: ver ressalvas abaixo) ({@link #supports(Node)}; os dois ultimos: S3, bloco por {@code DataMessage} e voto; {@code InvMessage}, {@code RequestDataMessage} e gossip de tx ficam como nao atribuido); nos demais protocolos o registro
  * grava {@code -1} (nao medido, RM-09), nunca zero. Funcoes puras: sem {@code hashCode}, sem aleatoriedade, sem evento novo
  * (RM-08); a altura vem de {@code Block.getHeight()}.
  */
 public final class SentAttribution {
+    /**
+     * Ressalvas do S3 (critic, rodada 1): (1) no Casper o voto FFG nomeia o checkpoint a JUSTIFICAR, entao C_no(b) = bloco + votos
+     * que justificam b; os votos que finalizam b entram no checkpoint seguinte, ao contrario de PBFT/HotStuff (voto de commit
+     * nomeia o proprio b): C_no nao e like-for-like entre familias. (2) Votos de Casper/Parlia entram em C_no mas NAO em C_B
+     * (a recepcao so soma DataMessage de bloco): as duas escalas nao sao comparaveis nesses protocolos. (3) No Parlia o
+     * produtor finaliza o proprio bloco antes de envia-lo: C_no = 0 medido (nao -1) em algumas alturas.
+     */
     private SentAttribution() { }
 
     /**

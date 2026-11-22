@@ -469,8 +469,8 @@ class DemandSourceTest {
         assertEquals("SATURATED", DemandRecorder.classify(m, 0, 100, tm * 0.99, st));
         assertEquals("NOT_SATURATED", DemandRecorder.classify(m, 0, 100, tm * 1.01, st));
         // poucas amostras na segunda metade: nao medido (nunca um veredito)
-        assertEquals("NOT_MEASURED", DemandRecorder.classify(serie(50, 100, 4, t -> 10 * t), 0, 100, 3.0, st));
-        assertEquals("SATURATED", DemandRecorder.classify(serie(50, 100, 5, t -> 10 * t + r.nextGaussian()), 0, 100, 3.0, st));
+        assertEquals("NOT_MEASURED", DemandRecorder.classify(serie(50, 100, 15, t -> 10 * t), 0, 100, 3.0, st));
+        assertEquals("SATURATED", DemandRecorder.classify(serie(50, 100, 16, t -> 10 * t + r.nextGaussian()), 0, 100, 3.0, st));
         // t constante (sem variacao de tempo): nao medido
         assertEquals("NOT_MEASURED", DemandRecorder.classify(java.util.Collections.nCopies(10, new double[] {60, 5}), 0, 100, 3.0, st));
     }
@@ -630,6 +630,94 @@ class DemandSourceTest {
         String linha = csv.lines().filter(l -> l.startsWith("PBFT")).findFirst().orElseThrow();
         String[] c = linha.split(";");
         assertTrue(Double.parseDouble(c[c.length - 2].replace(',', '.')) > 0.0, "Tt_avg > 0: " + linha);
+    }
+
+    /** Oraculo do t calculado a mao: y = [1,2,2,4,3,5,6,6] em x = 1..8: inclinacao 0,75, SSE 2,25, t = 7,9373 (6 gl). */
+    @Test
+    void regressaoConfereComOCalculoAMao() {
+        double[] x = {1, 2, 3, 4, 5, 6, 7, 8};
+        double[] y = {1, 2, 2, 4, 3, 5, 6, 6};
+        double[] out = new double[2];
+        assertTrue(DemandRecorder.regress(x, y, out));
+        assertEquals(0.75, out[0], 1e-12);
+        assertEquals(7.9373, out[1], 1e-3);
+        // serie perfeitamente linear: se = 0 -> t = +inf com inclinacao positiva, e 0 com inclinacao nula/negativa
+        double[] lin = {2, 4, 6, 8, 10, 12, 14, 16};
+        assertTrue(DemandRecorder.regress(x, lin, out));
+        assertEquals(Double.POSITIVE_INFINITY, out[1]);
+        double[] plana = {5, 5, 5, 5, 5, 5, 5, 5};
+        assertTrue(DemandRecorder.regress(x, plana, out));
+        assertEquals(0.0, out[1], 0.0);
+        double[] desce = {16, 14, 12, 10, 8, 6, 4, 2};
+        assertTrue(DemandRecorder.regress(x, desce, out));
+        assertEquals(0.0, out[1], 0.0);
+        assertTrue(!DemandRecorder.regress(new double[] {3, 3, 3}, new double[] {1, 2, 3}, out), "sem variacao de x");
+    }
+
+    /** t exatamente no limiar nao satura (estritamente maior): fila linear perfeita de t infinito satura com qualquer limiar. */
+    @Test
+    void filaLinearPerfeitaSaturaEFronteiraEEstrita() {
+        double[] st = new double[2];
+        List<double[]> linear = serie(0, 100, 64, t -> 3 * t);
+        assertEquals("SATURATED", DemandRecorder.classify(linear, 0, 100, 1e9, st));
+        assertTrue(st[1] > 1e9, "t enorme numa serie linear (se ~ 0)");
+        List<double[]> m = serie(0, 100, 64, t -> 0.05 * t + 2 * new java.util.Random((long) (t * 1000)).nextGaussian());
+        DemandRecorder.classify(m, 0, 100, 3.0, st);
+        assertEquals("NOT_SATURATED", DemandRecorder.classify(m, 0, 100, st[1], st), "t == limiar nao satura");
+    }
+
+    /** Fila ESTAVEL autocorrelacionada (rho = 0,9): o criterio quase nunca declara saturada (era ~37% com OLS direto a t>3; o limiar t=6 e o que o piloto deve CALIBRAR contra a taxa de falso positivo de fila estavel). */
+    @Test
+    void filaEstavelAutocorrelacionadaNaoSatura() {
+        java.util.Random r = new java.util.Random(42);
+        int falsos = 0;
+        int reps = 400;
+        double[] st = new double[2];
+        for (int k = 0; k < reps; k++) {
+            List<double[]> q = new ArrayList<>();
+            int fila = 0;
+            for (int i = 0; i < 600; i++) {
+                fila += (r.nextDouble() < 0.45 ? 1 : 0) - (r.nextDouble() < 0.5 ? 1 : 0);
+                fila = Math.max(fila, 0);
+                q.add(new double[] {i, fila});
+            }
+            if (DemandRecorder.classify(q, 0, 600, 6.0, st).equals("SATURATED")) {
+                falsos++;
+            }
+        }
+        assertTrue(falsos / (double) reps < 0.08, "falso SATURATED em fila estavel: " + falsos + "/" + reps);
+        // e uma fila que de fato cresce (deriva +0,2/amostra) e detectada
+        int verdadeiros = 0;
+        for (int k = 0; k < 100; k++) {
+            List<double[]> q = new ArrayList<>();
+            double fila = 0;
+            for (int i = 0; i < 600; i++) {
+                fila += (r.nextDouble() < 0.7 ? 1 : 0) - (r.nextDouble() < 0.5 ? 1 : 0);
+                q.add(new double[] {i, fila});
+            }
+            if (DemandRecorder.classify(q, 0, 600, 6.0, st).equals("SATURATED")) {
+                verdadeiros++;
+            }
+        }
+        assertTrue(verdadeiros >= 90, "fila crescente detectada: " + verdadeiros + "/100");
+    }
+
+    /** Bloco finalizado sem lista de tx: ConfRate, Theta e status ficam nao medidos (RM-09), nunca ConfRate = 0. */
+    @Test
+    void blocoSemListaDeTxDaConfRateNaoMedido(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
+        Simulator sim = new Simulator();
+        DemandRecorder rec = new DemandRecorder(poisson(sim, 1, 1.0), tmp.resolve("x").toString(), "PBFT", 1L, 0.0, 3.0);
+        rec.onFinalized(new jabs.ledgerdata.pbft.PBFTBlock(100, 1, 0.0, null, null), 5.0);
+        rec.write(100.0);
+        String[] h = Files.readAllLines(tmp.resolve("x-demanda.csv")).get(1).split(",");
+        String[] v = Files.readAllLines(tmp.resolve("x-demanda.csv")).get(2).split(",");
+        java.util.Map<String, String> m = new java.util.HashMap<>();
+        for (int i = 0; i < h.length; i++) {
+            m.put(h[i], v[i]);
+        }
+        assertEquals("-1.0", m.get("ConfRate_tx_per_s"));
+        assertEquals("-1.0", m.get("Theta_tx_per_s"));
+        assertEquals("NOT_MEASURED", m.get("ThetaStatus"));
     }
 
     /** Pela linha de comando: grava o -demanda.csv; t0 fora da corrida falha antes de rodar; demanda em POS falha alto. */
