@@ -112,9 +112,9 @@ class MVPComparisonAtaqueUniformeTest {
         assertTrue(Files.notExists(out), "falha antes de criar saida");
         Path out2 = tmp.resolve("misto");
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> MVPComparison.main(args(out2, "ARQ,AMBIFY", "--attack=EQUIVOCATION", "--byzantine-count=1",
+                () -> MVPComparison.main(args(out2, "ARQ,EARTH", "--attack=EQUIVOCATION", "--byzantine-count=1",
                         "--n-semantics=legacy")));
-        assertTrue(e.getMessage().contains("HOTSTUFF, TENDERMINT e ARQ"), e.getMessage());
+        assertTrue(e.getMessage().contains("HOTSTUFF, TENDERMINT, ARQ, PBFT, MCO2 e AMBIFY"), e.getMessage());
         assertTrue(Files.notExists(out2), "falha antes de criar saida");
     }
 

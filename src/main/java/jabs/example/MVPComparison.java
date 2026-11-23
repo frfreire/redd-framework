@@ -614,7 +614,7 @@ public class MVPComparison {
             temCapaz |= isAttackCapable(protocol);
         }
         if (!temCapaz) {
-            avisar(new StringBuilder("--attack=").append(attack).append(" ignorada (so HOTSTUFF, TENDERMINT e ARQ a leem no MVPComparison)"));
+            avisar(new StringBuilder("--attack=").append(attack).append(" ignorada (so HOTSTUFF, TENDERMINT, ARQ, PBFT, MCO2 e AMBIFY a leem no MVPComparison)"));
             return null;
         }
         return resolveHotStuffAttack(protocols, cli);
@@ -641,7 +641,7 @@ public class MVPComparison {
             }
         }
         if (!temCapaz) {
-            avisar(new StringBuilder("--attack=").append(attack).append(" ignorada (so HOTSTUFF, TENDERMINT e ARQ a leem no MVPComparison)"));
+            avisar(new StringBuilder("--attack=").append(attack).append(" ignorada (so HOTSTUFF, TENDERMINT, ARQ, PBFT, MCO2 e AMBIFY a leem no MVPComparison)"));
             return ByzantineConfig.AttackType.NONE;
         }
         String capazes = attackCapableNames(protocols);
@@ -663,7 +663,7 @@ public class MVPComparison {
             throw new IllegalArgumentException("ataque " + tipo + " nao implementado para " + capazes + " (so EQUIVOCATION)");
         }
         if (temOutro) {
-            throw new IllegalArgumentException("--attack=" + tipo + " so e aceito com --protocols contendo apenas HOTSTUFF, TENDERMINT e ARQ: "
+            throw new IllegalArgumentException("--attack=" + tipo + " so e aceito com --protocols contendo apenas HOTSTUFF, TENDERMINT, ARQ, PBFT, MCO2 e AMBIFY: "
                     + "os demais protocolos nao leem --attack no MVPComparison e rodariam sem ataque (use ByzantineSweep)");
         }
         return tipo;
@@ -694,7 +694,7 @@ public class MVPComparison {
         if (beyondBruto != null) {
             if (!temHotStuffGeral) {
                 avisar(new StringBuilder("--").append(ALLOW_BEYOND_BFT_THRESHOLD).append("=").append(beyondBruto)
-                        .append(" ignorada (so HOTSTUFF, TENDERMINT e ARQ a leem no MVPComparison)"));
+                        .append(" ignorada (so HOTSTUFF, TENDERMINT, ARQ, PBFT, MCO2 e AMBIFY a leem no MVPComparison)"));
             } else {
                 allowBeyond = parseAllowBeyondBftThreshold(beyondBruto);
                 if (allowBeyond && noAttack(attack)) {
@@ -969,7 +969,8 @@ public class MVPComparison {
             return false;
         }
         String n = normalizeProtocol(protocol);
-        return "HOTSTUFF".equals(n) || "TENDERMINT".equals(n) || "ARQ".equals(n);
+        return "HOTSTUFF".equals(n) || "TENDERMINT".equals(n) || "ARQ".equals(n)
+                || "PBFT".equals(n) || "MCO2".equals(n) || "AMBIFY".equals(n); // E2: PBFT puro, Casper FFG e Parlia leem o ataque
     }
 
     /** Nomes canonicos dos protocolos capazes presentes, na ordem da linha de comando, separados por virgula. */
@@ -1368,11 +1369,11 @@ public class MVPComparison {
             case "EARTH":
                 return runEarthDollarScenario(validators, seed, duration, outputPath, enableTx, txInterval);
             case "MCO2":
-                return runMCO2Scenario(validators, seed, duration, outputPath, mvpSizing(nodesMode, validators), nodesMode);
+                return runMCO2Scenario(validators, seed, duration, outputPath, mvpSizing(nodesMode, validators), nodesMode, hotStuffByzantine);
             case "TREE":
                 return runTreeCycleScenario(validators, seed, duration, outputPath, mvpSizing(nodesMode, validators), nodesMode);
             case "AMBIFY":
-                return runAmbifyScenario(validators, seed, duration, outputPath, mvpSizing(nodesMode, validators), nodesMode);
+                return runAmbifyScenario(validators, seed, duration, outputPath, mvpSizing(nodesMode, validators), nodesMode, hotStuffByzantine);
             case "OFFSET":
                 return runOffsetBitcoinScenario(validators, seed, duration, outputPath, enableTx, txInterval);
             case "ARQ":
@@ -1382,7 +1383,7 @@ public class MVPComparison {
             case "TENDERMINT":
                 return runTendermintScenario(validators, seed, duration, outputPath, tendermintConfig, hotStuffByzantine);
             case "PBFT":
-                return runPbftScenario(validators, seed, duration, outputPath);
+                return runPbftScenario(validators, seed, duration, outputPath, hotStuffByzantine);
             case "HOTSTUFF":
                 return runHotStuffScenario(validators, seed, duration, outputPath, hotStuffConfig, hotStuffByzantine);
             default:
@@ -1550,9 +1551,14 @@ public class MVPComparison {
      * Nao ha gerador de transacoes no PBFT puro: Tt NAO e medido (marcado -1 no CSV agregado, nunca zero). Falha alto,
      * sem inventar zero, se a corrida nao finalizou bloco.
      */
-    private static SimulationMetrics runPbftScenario(int numNodes, long seed, double duration, String outputPath)
-            throws IOException {
-        PBFTLANScenario scenario = new PBFTLANScenario("PBFT - " + numNodes + " validators", seed, numNodes, duration);
+    private static SimulationMetrics runPbftScenario(int numNodes, long seed, double duration, String outputPath,
+            ByzantineConfig byzantine) throws IOException {
+        PBFTLANScenario scenario = new PBFTLANScenario(byzantine == null ? "PBFT - " + numNodes + " validators"
+                : "PBFT - " + numNodes + " validators, " + byzantine.getAttackType() + " f=" + byzantine.getByzantineCount(),
+                seed, numNodes, duration);
+        if (byzantine != null) {
+            scenario.setByzantineConfig(byzantine);
+        }
         scenario.setMaxFutureHorizon(requirePbftMaxFutureHorizon());
         scenario.setLeaderPolicy(requirePbftLeaderPolicy());
         scenario.setPbftSignatureSizeBytes(requirePbftSignatureSize());
@@ -1643,7 +1649,7 @@ public class MVPComparison {
     }
 
     private static SimulationMetrics runMCO2Scenario(int numStakeholders, long seed, double duration,
-            String outputPath, int[] sizing, boolean nodesMode) {
+            String outputPath, int[] sizing, boolean nodesMode, ByzantineConfig byzantine) {
         SimulationMetrics metrics = new SimulationMetrics();
         metrics.setTotalValidators(numStakeholders);
         metrics.setConsensusType(SimulationMetrics.ConsensusType.POS);
@@ -1656,6 +1662,10 @@ public class MVPComparison {
                     14,
                     sizing[0],
                     sizing[1]);
+            if (byzantine != null) { // E2: universo = todos os nos (Casper: todos votam), contagem inteira do gerador unico
+                scenario.setByzantineConfig(ByzantineSweep.configFor("POS", numStakeholders, byzantine.getByzantineCount(), seed,
+                        ByzantineConfig.AttackType.valueOf(byzantine.getAttackType()), sizing));
+            }
             scenario.addMetricsLogger(outputPath, metrics);
             attachLoadRecorder(scenario, "MCO2", seed, outputPath);
             if (demand != null) {
@@ -1671,7 +1681,7 @@ public class MVPComparison {
             metrics = scenario.getMetrics();
             printScenarioFinilizedMetrics(metrics);
         } catch (Exception e) {
-            if (demand != null) { // com demanda uma falha NAO vira linha de aparencia valida (ADR-0013: falha alto)
+            if (demand != null || byzantine != null) { // com demanda ou ataque uma falha NAO vira linha de aparencia valida (falha alto)
                 throw (e instanceof RuntimeException) ? (RuntimeException) e : new IllegalStateException(e);
             }
             System.out.println("⚠️  MCO2 simulation failed: " + e.getMessage());
@@ -1711,7 +1721,7 @@ public class MVPComparison {
     }
 
     private static SimulationMetrics runAmbifyScenario(int numStakeholders, long seed, double duration,
-            String outputPath, int[] sizing, boolean nodesMode) {
+            String outputPath, int[] sizing, boolean nodesMode, ByzantineConfig byzantine) {
         SimulationMetrics metrics = new SimulationMetrics();
         metrics.setTotalValidators(numStakeholders);
         metrics.setConsensusType(SimulationMetrics.ConsensusType.POS);
@@ -1725,6 +1735,10 @@ public class MVPComparison {
                     21,
                     sizing[0],
                     sizing[1]);
+            if (byzantine != null) { // E2: universo = so os mineradores (validadores do Parlia)
+                scenario.setByzantineConfig(ByzantineSweep.configFor("POSA", numStakeholders, byzantine.getByzantineCount(), seed,
+                        ByzantineConfig.AttackType.valueOf(byzantine.getAttackType()), sizing));
+            }
             scenario.addMetricsLogger(outputPath, metrics);
             attachLoadRecorder(scenario, "AMBIFY", seed, outputPath);
             if (demand != null) {
@@ -1740,7 +1754,7 @@ public class MVPComparison {
             metrics = scenario.getMetrics();
             printScenarioFinilizedMetrics(metrics);
         } catch (Exception e) {
-            if (demand != null) { // com demanda uma falha NAO vira linha de aparencia valida (ADR-0013: falha alto)
+            if (demand != null || byzantine != null) { // com demanda ou ataque uma falha NAO vira linha de aparencia valida (falha alto)
                 throw (e instanceof RuntimeException) ? (RuntimeException) e : new IllegalStateException(e);
             }
             System.out.println("⚠️  Ambify simulation failed: " + e.getMessage());
