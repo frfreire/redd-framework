@@ -44,6 +44,8 @@ def checar(raiz, bateria, entrada=None):
             problemas.append("%s/%s: PBFT sob ataque sem -deadlock.csv (travados nao declarados)" % (l["celula"], l["trial"]))
         if l["faltando"]:
             problemas.append("%s/%s: arquivo(s) ausente(s): %s" % (l["celula"], l["trial"], l["faltando"]))
+        if l.get("travado") == "1":
+            continue  # trial travado (deadlock do PBFT): corrida e demanda tem valores neutros; o -deadlock.csv e o registro oficial
         for col in NAO_PODE_SER_MENOS_UM:
             v = l.get(col)
             if v is not None and v != "" and float(v) == -1.0:

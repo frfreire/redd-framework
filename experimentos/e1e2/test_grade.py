@@ -79,6 +79,9 @@ class Grade(unittest.TestCase):
         self.assertEqual(cs[("posa_parlia", 0.3)]["phi_efetivo"], 0.4)  # fracao efetiva declarada
         self.assertEqual(cs[("pbft", 0.3)]["phi_efetivo"], round(5 / 16, 4))
 
+    def test_limite_bft(self):
+        self.assertEqual([grade.limite_bft(u) for u in (1, 3, 4, 5, 7, 16, 38)], [0, 0, 1, 1, 2, 5, 12])
+
     def test_contagem_de_ataque(self):
         self.assertEqual(grade.contagem_de_ataque(0.10, 16), 2)
         self.assertEqual(grade.contagem_de_ataque(0.30, 16), 5)
