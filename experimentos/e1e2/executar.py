@@ -33,6 +33,8 @@ def rodar_celula(cel, argv, dir_celula, timeout_s, raiz, runner=subprocess.run):
     """Roda uma celula (ate TENTATIVAS vezes); devolve a lista de registros do manifesto."""
     regs = []
     for tentativa in range(1, TENTATIVAS + 1):
+        for velho in list(Path(dir_celula).glob("*-travado.flag")) + list(Path(dir_celula).glob("*-deadlock.csv")):
+            velho.unlink()  # marcador/arquivo de deadlock de execucao anterior nao contamina esta tentativa
         t0 = time.time()
         estado, rc = "OK", 0
         try:
