@@ -33,10 +33,9 @@ class Grade(unittest.TestCase):
         self.assertEqual({c["protocolo"] for c in cs}, set(grade.PROTOCOLO_MVP))
         self.assertEqual(len({c["id"] for c in cs}), 240)
 
-    def test_e2_marca_protocolos_sem_ataque(self):
-        sem = {c["protocolo"] for c in grade.celulas("e2", ENTRADA) if not c["suporta_ataque"]}
-        self.assertEqual(sem, {"pbft", "posa_parlia", "pos_casper"})  # MVPComparison so ataca HOTSTUFF/TENDERMINT
-        self.assertTrue(all(c["suporta_ataque"] for c in grade.celulas("e2", ENTRADA) if c["phi"] == 0))
+    def test_e2_todos_os_protocolos_atacaveis(self):
+        self.assertTrue(all(c["suporta_ataque"] for c in grade.celulas("e2", ENTRADA)))  # 30 celulas executaveis
+        self.assertEqual({c["protocolo"] for c in grade.celulas("e2", ENTRADA) if c["phi"] > 0}, set(grade.PROTOCOLO_MVP))
 
     def test_sementes_disjuntas(self):
         bases = sorted(grade.SEMENTE_BASE.values())
@@ -55,10 +54,14 @@ class Grade(unittest.TestCase):
         with self.assertRaises(KeyError):
             grade.comando(cel, p, ENTRADA, "out")
 
-    def test_ataque_em_protocolo_sem_suporte_falha(self):
-        cel = next(c for c in grade.celulas("e2", ENTRADA) if c["protocolo"] == "pbft" and c["phi"] > 0)
-        with self.assertRaises(ValueError):
-            grade.comando(cel, P, ENTRADA, "out")
+    def test_ataque_gera_as_flags_do_e2(self):
+        for c in grade.celulas("e2", ENTRADA):
+            a = " ".join(grade.comando(c, P, ENTRADA, "out"))
+            if c["phi"] > 0:
+                self.assertIn("--attack=EQUIVOCATION", a, c["id"])
+                self.assertIn("--byzantine-count=%d" % grade.contagem_de_ataque(c["phi"], c["n"]), a, c["id"])
+            else:
+                self.assertNotIn("--attack", a, c["id"])
 
     def test_contagem_de_ataque(self):
         self.assertEqual(grade.contagem_de_ataque(0.10, 16), 2)

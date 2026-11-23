@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -874,11 +875,11 @@ class DemandSourceTest {
     @Test
     void finalizacaoAntesDeT0SoEntraNoTotal(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
         Simulator sim = new Simulator();
-        DemandRecorder rec = new DemandRecorder(poisson(sim, 1, 1.0), tmp.resolve("x").toString(), "PBFT", 1L, 5.0, 3.0);
-        Set<PBFTTx> txs = new java.util.LinkedHashSet<>();
-        for (int i = 0; i < 3; i++) {
-            txs.add(new PBFTTx(S_TX, 32));
-        }
+        DemandSource<PBFTTx> src = poisson(sim, 1, 50.0);
+        chegadas(src, sim, 5.0);
+        DemandRecorder rec = new DemandRecorder(src, tmp.resolve("x").toString(), "PBFT", 1L, 5.0, 3.0);
+        Set<PBFTTx> txs = src.take(3); // Taken = 3
+        assertEquals(3, txs.size());
         rec.onFinalized(new jabs.ledgerdata.pbft.PBFTBlockWithTx(1536, 1, 0.0, null, null, txs), 2.0); // antes de t0=5
         rec.write(100.0);
         List<String> l = Files.readAllLines(tmp.resolve("x-demanda.csv")).stream().filter(x -> !x.startsWith("#")).toList();
@@ -890,6 +891,21 @@ class DemandSourceTest {
         }
         assertEquals("0", m.get("NConf"), "fora da janela");
         assertEquals("3", m.get("NConfTotal"), "dentro do total");
+        assertEquals("0", m.get("TakenNotConfirmed"), "as 3 tiradas foram confirmadas (antes de t0): nada perdido");
+    }
+
+    /** Limite exato no MOTOR: lote cheio de exatamente o gas maximo do bloco roda (so um a mais falha). */
+    @Test
+    void motorAceitaLoteComExatamenteOGasMaximo() throws Exception {
+        long maximo = jabs.network.node.nodes.ethereum.EthereumMinerNode.maximumBlockGas();
+        long gas = 25000L;
+        int lote = (int) (maximo / gas); // 500 x 25000 = limite exato
+        jabs.scenario.ParliaBSCNetworkScenario sc = new jabs.scenario.ParliaBSCNetworkScenario("d-parlia-limite", 1L, 60.0, 3.0, 3, 21, 4, 8);
+        DemandSource<jabs.ledgerdata.ethereum.EthereumTx> src = DemandSource.poisson(sc.getSimulator(),
+                x -> new jabs.ledgerdata.ethereum.EthereumTx(512, gas), lote, 1L, 5000.0);
+        src.start();
+        assertDoesNotThrow(sc::run, "lote com o gas exatamente no limite nao pode falhar");
+        assertTrue(src.getTaken() >= lote, "o lote cheio foi de fato tirado: " + src.getTaken());
     }
 
     /** Pela linha de comando: grava o -demanda.csv; t0 fora da corrida falha antes de rodar; demanda em POS falha alto. */

@@ -23,8 +23,8 @@ ENTRADA = RAIZ / ".experimento" / "entrada-decisoes-2026-11-22.yaml"
 # protocolo do estudo -> nome no MVPComparison
 PROTOCOLO_MVP = {"pbft": "PBFT", "tendermint": "TENDERMINT", "hotstuff": "HOTSTUFF",
                  "posa_parlia": "AMBIFY", "pos_casper": "MCO2"}
-# protocolos que o MVPComparison sabe atacar (isAttackCapable: HOTSTUFF, TENDERMINT, ARQ). Os demais NAO leem --attack.
-ATAQUE_SUPORTADO = {"tendermint", "hotstuff"}
+# protocolos que o MVPComparison ataca (isAttackCapable): os cinco do estudo (PBFT puro, Casper e Parlia desde o E2).
+ATAQUE_SUPORTADO = {"pbft", "tendermint", "hotstuff", "pos_casper", "posa_parlia"}
 # faixas de semente-base (runSeed = base + n*1000 + trial): disjuntas entre si e das validacoes anteriores (< 1_000_000)
 SEMENTE_BASE = {"piloto": 4_000_000, "e1": 5_000_000, "e2": 6_000_000, "validacao": 7_000_000}
 NIVEIS_DEMANDA_PILOTO = 1  # o piloto roda 1 nivel de demanda (lambda_B) so para custo e transiente
