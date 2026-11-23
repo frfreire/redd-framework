@@ -45,7 +45,10 @@ class MVPComparisonAtaqueNovosProtocolosTest {
             Path com = tmp.resolve(proto + "-com");
             MVPComparison.main(args(sem, proto));
             assertTrue(!linhaDeDados(sem.resolve("r.csv"), proto).contains(";0.000000;0.000000;0.000000"), proto + ": a corrida sem ataque finalizou blocos (senao o teste e vazio)");
-            MVPComparison.main(args(com, proto, "--attack=EQUIVOCATION", "--byzantine-count=2"));
+            // Parlia (n=10) tem 3 validadores: f=2 esta alem da faixa BFT do universo, so com o modo explicito e rotulado
+            MVPComparison.main(proto.equals("AMBIFY")
+                    ? args(com, proto, "--attack=EQUIVOCATION", "--byzantine-count=2", "--allow-beyond-bft-threshold=true")
+                    : args(com, proto, "--attack=EQUIVOCATION", "--byzantine-count=2"));
             String csv = Files.readString(com.resolve("r.csv"));
             assertTrue(csv.contains("# attack=EQUIVOCATION byzantine_count=2"), proto + ": cabecalho declara o ataque\n" + csv);
             assertNotEquals(linhaDeDados(sem.resolve("r.csv"), proto), linhaDeDados(com.resolve("r.csv"), proto),
@@ -118,10 +121,126 @@ class MVPComparisonAtaqueNovosProtocolosTest {
                 "--byzantine-count=4", "--allow-beyond-bft-threshold=true")));
     }
 
+    /**
+     * E2 (decisao do humano): PBFT sem troca de visao trava com o primario bizantino; 0 blocos e RESULTADO, nao aborto. Semente
+     * 6000000, n=16, f=2: o trial 8 sorteia o no 0 (primario STABLE) bizantino. O processo termina (rc 0), o -deadlock.csv declara
+     * 1 de 9 travado e a linha de resultado usa so os 8 medidos.
+     */
+    @Test
+    void pbftComPrimarioBizantinoTravaEIstoEResultado(@TempDir Path tmp) throws Exception {
+        MVPComparison.main(new String[] {"--protocols=PBFT", "--validators=16", "--trials=9", "--duration=20", "--seed=6000000",
+                "--n-semantics=nodes", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=STABLE", "--pbft-signature-size=64",
+                "--pbft-message-overhead=10", "--attack=EQUIVOCATION", "--byzantine-count=2", "--output=" + tmp.resolve("o"),
+                "--csv-out=" + tmp.resolve("o/r.csv")});
+        List<String> dl = Files.readAllLines(tmp.resolve("o/r-deadlock.csv"));
+        assertEquals("Protocol;n;trials;trialsDeadlock;trialsMedidos", dl.get(0));
+        assertEquals("PBFT;16;9;1;8", dl.get(1));
+        String linha = linhaDeDados(tmp.resolve("o/r.csv"), "PBFT");
+        assertTrue(!linha.contains(";0.000000;0.000000;0.000000"), "medido com os 8 trials nao travados: " + linha);
+        // sem ataque nunca ha arquivo de deadlock
+        MVPComparison.main(new String[] {"--protocols=PBFT", "--validators=16", "--trials=1", "--duration=20", "--seed=6000000",
+                "--n-semantics=nodes", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=STABLE", "--pbft-signature-size=64",
+                "--pbft-message-overhead=10", "--output=" + tmp.resolve("s"), "--csv-out=" + tmp.resolve("s/r.csv")});
+        assertTrue(Files.notExists(tmp.resolve("s/r-deadlock.csv")));
+    }
+
+    /** Todos os trials travados: Tb, Cb e Tt saem -1 (nao medido), nunca 0. */
+    @Test
+    void todosTravadosSaemMenosUmNuncaZero(@TempDir Path tmp) throws Exception {
+        // n=4, f=1 com ROTATING: o primario da altura 1 e o no 0; seed escolhida varrendo ate o no 0 cair no conjunto nos 3 trials
+        // (a contagem e verificada no proprio resultado: se algum trial medir, o teste falha de forma explicita)
+        for (long semente = 1; semente < 400; semente++) {
+            Path out = tmp.resolve("s" + semente);
+            MVPComparison.main(new String[] {"--protocols=PBFT", "--validators=4", "--trials=1", "--duration=15", "--seed=" + semente,
+                    "--n-semantics=nodes", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=STABLE", "--pbft-signature-size=64",
+                    "--pbft-message-overhead=10", "--attack=EQUIVOCATION", "--byzantine-count=1", "--output=" + out,
+                    "--csv-out=" + out.resolve("r.csv")});
+            if (Files.readAllLines(out.resolve("r-deadlock.csv")).get(1).equals("PBFT;4;1;1;0")) {
+                assertTrue(linhaDeDados(out.resolve("r.csv"), "PBFT").equals("PBFT;4;1;-1.000000;-1.000000;-1.000000;-1.000000;-1.000000;-1.000000"),
+                        linhaDeDados(out.resolve("r.csv"), "PBFT"));
+                return;
+            }
+        }
+        throw new AssertionError("nenhuma semente travou o trial unico (n=4, f=1)");
+    }
+
+    /** phi sobre os validadores do protocolo: o universo do Parlia (mineradores) limita a contagem e a faixa BFT. */
+    @Test
+    void contagemEFaixaBftValemSobreOUniversoDoProtocolo() {
+        // n=16 nodes: Parlia tem 5 mineradores (limite BFT 1); Casper e PBFT usam n=16 (limite 5)
+        java.util.Map<String, String> nodes = java.util.Map.of("n-semantics", "nodes", "byzantine-count", "2");
+        assertEquals(16, MVPComparison.universoDoSorteio(List.of("PBFT", "MCO2"), 16, true));
+        assertEquals(5, MVPComparison.universoDoSorteio(List.of("AMBIFY"), 16, true));
+        assertEquals(5, MVPComparison.universoDoSorteio(List.of("PBFT", "AMBIFY"), 16, true));
+        assertEquals(2, MVPComparison.resolveByzantineCount(List.of("PBFT"), ByzantineConfig.AttackType.EQUIVOCATION, nodes, List.of(16)));
+        assertThrows(IllegalArgumentException.class, () -> MVPComparison.resolveByzantineCount(List.of("AMBIFY"),
+                ByzantineConfig.AttackType.EQUIVOCATION, nodes, List.of(16)), "f=2 de 5 validadores esta fora da faixa BFT do universo");
+        // com o modo explicito e rotulado passa
+        java.util.Map<String, String> beyond = java.util.Map.of("n-semantics", "nodes", "byzantine-count", "2", "allow-beyond-bft-threshold", "true");
+        assertEquals(2, MVPComparison.resolveByzantineCount(List.of("AMBIFY"), ByzantineConfig.AttackType.EQUIVOCATION, beyond, List.of(16)));
+        // contagem maior que o universo nunca passa
+        assertThrows(IllegalArgumentException.class, () -> MVPComparison.resolveByzantineCount(List.of("AMBIFY"),
+                ByzantineConfig.AttackType.EQUIVOCATION, java.util.Map.of("n-semantics", "nodes", "byzantine-count", "6",
+                        "allow-beyond-bft-threshold", "true"), List.of(16)));
+    }
+
+    private static void limpaGancho() {
+        MVPComparison.aoRodarCenarioParaTeste = null;
+    }
+
+    /**
+     * O conjunto bizantino que Casper e Parlia recebem e EXATAMENTE o do gerador unico (ByzantineSweep.configFor) para a semente do
+     * trial (seed + n*1000 + trial), com a contagem f pedida e dentro do universo (Casper: todos os nos; Parlia: mineradores).
+     */
+    @Test
+    void casperEParliaRecebemOConjuntoDoGeradorUnico(@TempDir Path tmp) throws Exception {
+        final java.util.Map<String, ByzantineConfig> vistas = new java.util.HashMap<>();
+        MVPComparison.aoRodarCenarioParaTeste = (p, sc) -> vistas.put(p, sc instanceof jabs.scenario.CasperEthereumNetworkScenario c
+                ? c.getByzantineConfig() : ((jabs.scenario.ParliaBSCNetworkScenario) sc).getByzantineConfig());
+        try {
+            MVPComparison.main(args(tmp.resolve("c"), "MCO2", "--attack=EQUIVOCATION", "--byzantine-count=3"));
+            MVPComparison.main(args(tmp.resolve("p"), "AMBIFY", "--attack=EQUIVOCATION", "--byzantine-count=2",
+                    "--allow-beyond-bft-threshold=true", "--validators=16")); // 5 mineradores: 10 conjuntos possiveis de f=2
+        } finally {
+            limpaGancho();
+        }
+        long semente = 1L + 10 * 1000L; // --seed=1, n=10, trial 0
+        long sementeParlia = 1L + 16 * 1000L; // n=16
+        int[] sizing = MVPComparison.mvpSizing(true, 10);
+        int[] sizing16 = MVPComparison.mvpSizing(true, 16);
+        ByzantineConfig casper = vistas.get("MCO2");
+        assertEquals(3, casper.getByzantineCount());
+        assertEquals(ByzantineSweep.configFor("POS", 10, 3, semente, ByzantineConfig.AttackType.EQUIVOCATION, sizing)
+                .getByzantineValidatorIds(), casper.getByzantineValidatorIds());
+        ByzantineConfig parlia = vistas.get("AMBIFY");
+        assertEquals(2, parlia.getByzantineCount());
+        assertEquals(ByzantineSweep.configFor("POSA", 16, 2, sementeParlia, ByzantineConfig.AttackType.EQUIVOCATION, sizing16)
+                .getByzantineValidatorIds(), parlia.getByzantineValidatorIds());
+        assertTrue(parlia.getByzantineValidatorIds().stream().allMatch(id -> id < sizing16[0]), "Parlia: so mineradores");
+    }
+
+    /** Sob ataque (sem demanda) uma falha de execucao de MCO2/AMBIFY nao vira linha de zeros. */
+    @Test
+    void falhaDeExecucaoSobAtaqueNaoViraLinhaDeZeros(@TempDir Path tmp) {
+        MVPComparison.aoRodarCenarioParaTeste = (p, sc) -> {
+            throw new IllegalStateException("INJETADA " + p);
+        };
+        try {
+            assertThrows(RuntimeException.class, () -> MVPComparison.main(args(tmp.resolve("c"), "MCO2", "--attack=EQUIVOCATION",
+                    "--byzantine-count=1")));
+            assertThrows(RuntimeException.class, () -> MVPComparison.main(args(tmp.resolve("p"), "AMBIFY", "--attack=EQUIVOCATION",
+                    "--byzantine-count=1", "--allow-beyond-bft-threshold=true")));
+        } finally {
+            limpaGancho();
+        }
+    }
+
     @Test
     void pbftConfigComTotalErradoFalhaAlto() {
         PBFTLANScenario sc = new PBFTLANScenario("pbft-ataque", 1L, 7, 20.0);
         assertThrows(IllegalArgumentException.class, () -> sc.setByzantineConfig(new ByzantineConfig(5, Set.of(0), "EQUIVOCATION", 1L)));
+        sc.setByzantineConfig(new ByzantineConfig(7, Set.of(0, 3), "EQUIVOCATION", 1L));
+        assertEquals(2, sc.getMetrics().getByzantineValidators(), "a contagem bizantina entra nas metricas");
         assertThrows(IllegalArgumentException.class, () -> sc.setByzantineConfig(null));
         assertEquals(0, 0);
     }

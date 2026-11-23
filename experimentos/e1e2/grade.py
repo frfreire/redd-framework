@@ -69,7 +69,10 @@ def celulas(bateria, entrada=None):
         for proto, phi, regime in itertools.product(a["protocolos"], x["phi"], x["regimes"]):
             out.append({"id": _id("e2", proto, "n%d" % x["n"], "phi%g" % phi, regime), "bateria": "e2",
                         "protocolo": proto, "n": x["n"], "mult": x["multiplicador_demanda"], "regime": regime,
-                        "W": x["W"], "phi": phi, "suporta_ataque": proto in ATAQUE_SUPORTADO or phi == 0})
+                        "W": x["W"], "phi": phi, "suporta_ataque": proto in ATAQUE_SUPORTADO or phi == 0,
+                        "universo": universo_do_sorteio(proto, x["n"]),
+                        "f": contagem_de_ataque(phi, x["n"], proto),
+                        "phi_efetivo": round(contagem_de_ataque(phi, x["n"], proto) / universo_do_sorteio(proto, x["n"]), 4)})
     else:
         raise ValueError("bateria desconhecida: " + bateria)
     ids = [c["id"] for c in out]
@@ -87,7 +90,24 @@ def exigir(params, chaves, onde):
         raise KeyError("parametros ausentes (calibrar no piloto) em %s: %s" % (onde, ", ".join(faltam)))
 
 
-def contagem_de_ataque(phi, n):
+def universo_do_sorteio(proto, n):
+    """Validadores do protocolo entre os quais se sorteiam os bizantinos (decisao do humano: phi vale sobre eles).
+    Parlia: so os mineradores = max(1, floor((3n+5)/10)) com --n-semantics=nodes (NetworkSizing.nodes); demais: n."""
+    if proto == "posa_parlia":
+        return max(1, (3 * n + 5) // 10)
+    return n
+
+
+def limite_bft(u):
+    return (u - 1) // 3
+
+
+def contagem_de_ataque(phi, n, proto="pbft"):
+    """f = round-half-up(phi * universo). Sem proto, o universo e n (compatibilidade)."""
+    return int(phi * universo_do_sorteio(proto, n) + 0.5)
+
+
+def _contagem_de_ataque_antiga(phi, n):
     """Numero de bizantinos para a fracao phi: arredonda a meio para cima (phi=0,10 e n=16 dao 2; 0,30 da 5). Documentar no resultado."""
     return int(phi * n + 0.5)
 
@@ -141,7 +161,10 @@ def comando(cel, params, entrada, saida, java="java"):
     else:  # MCO2 (Casper FFG) e AMBIFY (Parlia): gas constante por tx
         argv += ["--demand-tx-gas=%s" % params["tx_gas"]]
     if cel["phi"] > 0:
-        argv += ["--attack=EQUIVOCATION", "--byzantine-count=%d" % contagem_de_ataque(cel["phi"], cel["n"])]
+        f = contagem_de_ataque(cel["phi"], cel["n"], proto)
+        argv += ["--attack=EQUIVOCATION", "--byzantine-count=%d" % f]
+        if f > limite_bft(universo_do_sorteio(proto, cel["n"])):
+            argv += ["--allow-beyond-bft-threshold=true"]  # modo explicito e rotulado (ADR-0015 decisao 3): f acima da faixa BFT do universo
     return argv
 
 
