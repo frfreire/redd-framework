@@ -97,8 +97,8 @@ class MVPComparisonPbftPuroTest {
     @Test
     void ataqueComPbftPuroFalhaAlto(@TempDir Path tmp) {
         Path out = tmp.resolve("ataque");
-        // PBFT puro nao le --attack: junto de um protocolo capaz (ARQ) com ataque ativo, rodaria honesto sob rotulo de ataque
-        assertThrows(IllegalArgumentException.class, () -> MVPComparison.main(args(out, "--protocols=ARQ,PBFT",
+        // PBFT puro AGORA le --attack (E2); junto de um protocolo incapaz (EARTH) com ataque ativo, o incapaz rodaria honesto sob rotulo de ataque
+        assertThrows(IllegalArgumentException.class, () -> MVPComparison.main(args(out, "--protocols=EARTH,PBFT",
                 "--pbft-max-future-horizon=1000", "--pbft-leader-policy=ROTATING", "--pbft-signature-size=0", "--pbft-message-overhead=10", "--attack=EQUIVOCATION", "--byzantine-count=1")));
         assertTrue(Files.notExists(out), "falha antes de criar saida");
     }
