@@ -100,6 +100,28 @@ class Coletar(unittest.TestCase):
             self.assertEqual(sum(1 for l in linhas if l["estado"] == "NAO_MEDIDO"), 19)
 
 
+class Deadlock(unittest.TestCase):
+    def test_deadlock_vira_coluna_e_pbft_sob_ataque_exige_o_arquivo(self):
+        e = grade.carregar_entrada()
+        cs = grade.celulas("e2", e)
+        pbft = next(c for c in cs if c["protocolo"] == "pbft" and c["phi"] > 0)
+        with tempfile.TemporaryDirectory() as d:
+            for c in cs:
+                celula_falsa(d, c)
+            # sem o arquivo: a celula PBFT sob ataque diverge
+            ps = [p for p in checar.checar(d, "e2", e) if pbft["id"] in p]
+            self.assertEqual(len(ps), 1)
+            self.assertIn("deadlock", ps[0])
+            for c in cs:
+                if c["protocolo"] == "pbft" and c["phi"] > 0:
+                    (Path(d) / c["id"] / "r-deadlock.csv").write_text("Protocol;n;trials;trialsDeadlock;trialsMedidos" + chr(10) + "PBFT;16;9;1;8" + chr(10))
+            # com o arquivo: sem problema, e as colunas aparecem no consolidado
+            self.assertEqual(checar.checar(d, "e2", e), [])
+            linhas = [l for l in coletar.consolidar(d, "e2", e) if l["celula"] == pbft["id"]]
+            self.assertEqual(linhas[0]["deadlock.trialsDeadlock"], "1")
+            self.assertEqual(linhas[0]["deadlock.trialsMedidos"], "8")
+
+
 class Integridade(unittest.TestCase):
     def test_faltante_nao_declarada_diverge_e_declarada_passa(self):
         e = grade.carregar_entrada()
