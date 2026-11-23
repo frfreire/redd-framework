@@ -64,7 +64,7 @@ class DemandFalhaFechadaTest {
     @Test
     void falhaEmTempoDeExecucaoComDemandaLancaNaCli(@org.junit.jupiter.api.io.TempDir java.nio.file.Path tmp) throws Exception {
         for (String proto : new String[] {"MCO2", "AMBIFY"}) {
-            MVPComparison.aoRodarCenarioParaTeste = p -> {
+            MVPComparison.aoRodarCenarioParaTeste = (p, cenario) -> {
                 throw new IllegalStateException("INJETADA em " + p);
             };
             java.nio.file.Path d = java.nio.file.Files.createDirectories(tmp.resolve(proto + "-com"));

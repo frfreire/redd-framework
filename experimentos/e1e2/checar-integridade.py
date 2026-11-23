@@ -40,8 +40,16 @@ def checar(raiz, bateria, entrada=None):
             if l["celula"] not in declaradas:
                 problemas.append("%s: celula sem .ok e nao declarada em nao_suportadas.txt" % l["celula"])
             continue
+        if l["bateria"] == "e2" and l["protocolo"] == "pbft" and l["phi"] > 0 and "deadlock.trialsDeadlock" not in l:
+            problemas.append("%s/%s: PBFT sob ataque sem -deadlock.csv (travados nao declarados)" % (l["celula"], l["trial"]))
+        if "deadlock.trialsDeadlock" in l:
+            flags = sum(1 for x in linhas if x["celula"] == l["celula"] and x.get("travado") == "1")
+            if str(flags) != str(l["deadlock.trialsDeadlock"]):
+                problemas.append("%s: %s trial(s) marcados travados mas -deadlock.csv declara %s" % (l["celula"], flags, l["deadlock.trialsDeadlock"]))
         if l["faltando"]:
             problemas.append("%s/%s: arquivo(s) ausente(s): %s" % (l["celula"], l["trial"], l["faltando"]))
+        if l.get("travado") == "1":
+            continue  # trial travado (deadlock do PBFT): corrida e demanda tem valores neutros; o -deadlock.csv e o registro oficial
         for col in NAO_PODE_SER_MENOS_UM:
             v = l.get(col)
             if v is not None and v != "" and float(v) == -1.0:

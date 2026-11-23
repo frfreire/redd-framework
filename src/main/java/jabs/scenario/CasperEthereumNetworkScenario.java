@@ -103,6 +103,11 @@ public class CasperEthereumNetworkScenario extends AbstractScenario {
      * Injeta uma {@link ByzantineConfig} ja montada (gerador unico, f inteiro; BYZ-UNICA). Chamar antes de {@code run()}.
      * {@code getTotalValidators()} deve ser o total de nos da rede (mineradores + stakeholders).
      */
+    /** Config bizantina em uso ({@code null} = sem ataque). */
+    public ByzantineConfig getByzantineConfig() {
+        return byzantineConfig;
+    }
+
     public void setByzantineConfig(ByzantineConfig byzantineConfig) {
         if (byzantineConfig == null) {
             throw new IllegalArgumentException("ByzantineConfig obrigatorio");

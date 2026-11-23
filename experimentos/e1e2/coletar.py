@@ -14,13 +14,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import grade  # noqa: E402
 
 
-def ler_csv(caminho):
+def ler_csv(caminho, delimitador=","):
     """Linhas de dados de um CSV com comentarios '#': lista de dict (vazia se nao existe)."""
     p = Path(caminho)
     if not p.exists():
         return []
     linhas = [l for l in p.read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
-    return list(csv.DictReader(linhas))
+    return list(csv.DictReader(linhas, delimiter=delimitador))
 
 
 def consolidar(raiz, bateria, entrada=None):
@@ -29,14 +29,23 @@ def consolidar(raiz, bateria, entrada=None):
     for cel in grade.celulas(bateria, e):
         d = Path(raiz) / cel["id"]
         base = {"celula": cel["id"], "bateria": bateria, "protocolo": cel["protocolo"], "n": cel["n"], "mult": cel["mult"],
-                "regime": cel["regime"], "W": cel["W"], "phi": cel["phi"]}
+                "regime": cel["regime"], "W": cel["W"], "phi": cel["phi"], "universo": cel.get("universo", cel["n"]),
+                "f": cel.get("f", 0), "phi_efetivo": cel.get("phi_efetivo", cel["phi"])}
         if not (d / ".ok").exists():
             saida.append(dict(base, estado="NAO_MEDIDO", faltando="celula"))
             continue
+        # deadlocks do PBFT sob ataque (um arquivo por celula: Protocol;n;trials;trialsDeadlock;trialsMedidos); vira coluna da celula
+        dead = {}
+        for pd in d.glob("*-deadlock.csv"):
+            regs = ler_csv(pd, ";")  # o -deadlock.csv do MVPComparison usa ponto e virgula
+            if regs:
+                dead = {"deadlock." + k: v for k, v in regs[0].items()}
         corridas = {p.name[:-len("-corrida.csv")]: p for p in d.glob("*-corrida.csv")}
         demandas = {p.name[:-len("-demanda.csv")]: p for p in d.glob("*-demanda.csv")}
         for pref in sorted(set(corridas) | set(demandas)):
             linha = dict(base, estado="OK", trial=pref, faltando="")
+            linha.update(dead)
+            linha["travado"] = "1" if (d / (pref + "-travado.flag")).exists() else "0"
             falt = []
             for rot, mapa in (("corrida", corridas), ("demanda", demandas)):
                 regs = ler_csv(mapa[pref]) if pref in mapa else []

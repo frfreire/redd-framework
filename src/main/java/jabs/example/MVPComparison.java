@@ -97,6 +97,7 @@ public class MVPComparison {
         int trials = Integer.parseInt(requiredRunFlag(cli, "trials"));
         double defaultDuration = Double.parseDouble(cli.getOrDefault("duration", "600"));
         long baseSeed = Long.parseLong(requiredRunFlag(cli, "seed"));
+        deadlockCsvIniciado = false;
         demand = jabs.demand.DemandFlags.parse(cli, protocolList.stream().map(MVPComparison::normalizeProtocol).collect(java.util.stream.Collectors.toList()));
         uniformBandwidthBps = parseNodeBandwidthBps(cli); // ADR-0015 Q17-A: opcional; ausente = banda de cada protocolo (sempre reatribuido)
         String outputRoot = cli.getOrDefault("output", "output/mvp-validation");
@@ -193,6 +194,14 @@ public class MVPComparison {
                             enableTransactions, txInterval, nodesMode, tendermintConfig, hotStuffConfig,
                             hotStuffByzantine);
                         
+                        if (metrics.getBlockCount() == 0 && hotStuffByzantine != null && "PBFT".equals(normalizeProtocol(protocol))) {
+                            acc.addDeadlock(); // medido, nao falha (ver runPbftScenario); fora de Tb, Cb e Tt
+                            // marca QUAL trial travou: os arquivos por corrida (-corrida/-demanda) desse trial tem aspecto de normal
+                            Files.writeString(java.nio.file.Paths.get(outputRoot + "/" + protocol.toLowerCase() + "-" + validators
+                                    + "v-t" + trial + "-travado.flag"), "travado" + System.lineSeparator());
+                            System.out.println("      ~ deadlock (0 blocos sob ataque): trial contado como travado");
+                            continue;
+                        }
                         // Accumulate metrics
                         acc.addTrial(
                             metrics.getAverageBlockFinalizationTime(),
@@ -219,6 +228,21 @@ public class MVPComparison {
                 // After all trials for this protocol/validators, write to CSV
                 System.out.println("    → Writing results for " + protocol + " (n=" + validators + ") to CSV");
                 writeSingleResultToCSV(csvOut, protocol, validators, trials, acc);
+                if (!noAttack(hotStuffAttack) && "PBFT".equals(normalizeProtocol(protocol))) {
+                    // E2 (decisao humana): 0 blocos e resultado; declara quantos trials travaram, de quantos
+                    String dl = deadlockCsvPath(csvOut);
+                    boolean novo = !deadlockCsvIniciado; // 1a linha desta execucao: trunca e escreve o cabecalho
+                    deadlockCsvIniciado = true;
+                    try (java.io.BufferedWriter bw = Files.newBufferedWriter(java.nio.file.Paths.get(dl),
+                            java.nio.file.StandardOpenOption.CREATE, novo ? java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
+                                    : java.nio.file.StandardOpenOption.APPEND, java.nio.file.StandardOpenOption.WRITE)) {
+                        if (novo) {
+                            bw.write("Protocol;n;trials;trialsDeadlock;trialsMedidos\n");
+                        }
+                        bw.write(String.format(java.util.Locale.ROOT, "%s;%d;%d;%d;%d\n", protocol, validators, trials,
+                                acc.deadlocks(), acc.measured()));
+                    }
+                }
                 if (hasSelfDeliveryColumn(protocol)) {
                     if (!selfCsvStarted) {
                         initializeSelfDeliveryCSV(selfCsv, baseSeed);
@@ -682,6 +706,24 @@ public class MVPComparison {
      * ativo e HOTSTUFF: com HOTSTUFF e sem ataque, {@code =true} falha alto (seria ignorada em silencio, como a contagem);
      * sem HOTSTUFF segue ignorada com aviso no stderr, como {@code --attack}. Aritmetica inteira.
      */
+    /**
+     * Tamanho do universo do sorteio bizantino (E2, decisao do humano: phi vale sobre os VALIDADORES do protocolo): n para PBFT,
+     * HotStuff, Tendermint e ARQ; Casper: todos os nos; Parlia (AMBIFY): so os mineradores. O menor universo entre os
+     * protocolos atacaveis da execucao vale para a contagem e a faixa BFT.
+     */
+    static int universoDoSorteio(java.util.List<String> protocols, int n, boolean nodesMode) {
+        int u = n;
+        for (String protocol : protocols) {
+            String p = normalizeProtocol(protocol);
+            if ("AMBIFY".equals(p)) {
+                u = Math.min(u, ByzantineSweep.universeSize("POSA", n, mvpSizing(nodesMode, n)));
+            } else if ("MCO2".equals(p)) {
+                u = Math.min(u, ByzantineSweep.universeSize("POS", n, mvpSizing(nodesMode, n)));
+            }
+        }
+        return u;
+    }
+
     static int resolveByzantineCount(java.util.List<String> protocols, ByzantineConfig.AttackType attack,
             java.util.Map<String, String> cli, java.util.List<Integer> validators) {
         String bruto = cli.get("byzantine-count");
@@ -728,18 +770,22 @@ public class MVPComparison {
         if (count < 1) {
             throw new IllegalArgumentException("--byzantine-count deve ser >= 1 com ataque ativo: " + count);
         }
+        boolean nodesMode = isNodesMode(cli.get(NetworkSizing.FLAG));
         for (int n : validators) {
-            if (count > n) {
-                throw new IllegalArgumentException("--byzantine-count=" + count + " maior que n=" + n);
+            int u = universoDoSorteio(protocols, n, nodesMode);
+            if (count > u) {
+                throw new IllegalArgumentException("--byzantine-count=" + count + " maior que o universo do sorteio (" + u
+                        + " validadores do protocolo com n=" + n + ")");
             }
         }
         if (!allowBeyond) {
             StringBuilder fora = null;
             for (int n : validators) {
-                if (count > bftLimit(n)) {
+                int u = universoDoSorteio(protocols, n, nodesMode);
+                if (count > bftLimit(u)) {
                     fora = (fora == null ? new StringBuilder() : fora.append("; "));
-                    fora.append("n=").append(n).append(" f=").append(count).append(" limite floor((n-1)/3)=")
-                            .append(bftLimit(n));
+                    fora.append("n=").append(n).append(u == n ? "" : " (universo " + u + ")").append(" f=").append(count)
+                            .append(u == n ? " limite floor((n-1)/3)=" : " limite floor((u-1)/3)=").append(bftLimit(u));
                 }
             }
             if (fora != null) {
@@ -906,7 +952,7 @@ public class MVPComparison {
             return java.util.Collections.emptyList();
         }
         return java.util.List.of(new StringBuilder("# attack=").append(attack).append(" byzantine_count=").append(count)
-                .append(" (").append(protocolos).append("; sorteio RandomnessEngine dedicado (semente do trial ^ sal) em [0,n), nao o laco do ARQ; coluna n = validadores;")
+                .append(" (").append(protocolos).append("; sorteio ByzantineConfig.selectNested (semente do trial) sobre os VALIDADORES do protocolo (PBFT/HotStuff/Tendermint/ARQ: n; Casper: todos os nos; Parlia: so os mineradores; phi efetivo = f / universo), nao o laco do ARQ; coluna n = validadores;")
                 .append(" particao, abrangencia e coordenacao PROVISORIAS: ADR-0015 Q28)").toString());
     }
 
@@ -932,8 +978,8 @@ public class MVPComparison {
         }
     }
 
-    /** So para teste: se nao nulo, e chamado com o protocolo logo antes de {@code scenario.run()} de MCO2/AMBIFY (injeta falha em tempo de execucao). */
-    static java.util.function.Consumer<String> aoRodarCenarioParaTeste = null;
+    /** So para teste: se nao nulo, e chamado com o protocolo e o cenario logo antes de {@code scenario.run()} de MCO2/AMBIFY (injeta falha ou inspeciona a config). */
+    static java.util.function.BiConsumer<String, Object> aoRodarCenarioParaTeste = null;
 
     /** So para teste: liga/desliga a demanda do MVPComparison sem passar pela CLI. */
     static void setDemandParaTeste(jabs.demand.DemandFlags d) {
@@ -1220,6 +1266,14 @@ public class MVPComparison {
     }
 
     /** {@code .../mvp-results.csv} -&gt; {@code .../mvp-results-cb.csv} (sufixo antes da extensao; sem extensao, anexa). */
+    /** O -deadlock.csv desta execucao ja foi iniciado (truncado)? Reiniciado a cada main: repeticao no mesmo diretorio nao duplica. */
+    private static boolean deadlockCsvIniciado = false;
+
+    /** Arquivo de deadlocks do PBFT sob ataque (so e criado com ataque ativo no PBFT). */
+    static String deadlockCsvPath(String csvOut) {
+        return csvOut.endsWith(".csv") ? csvOut.substring(0, csvOut.length() - 4) + "-deadlock.csv" : csvOut + "-deadlock.csv";
+    }
+
     static String cbCsvPath(String csvOut) {
         return csvOut.endsWith(".csv") ? csvOut.substring(0, csvOut.length() - 4) + "-cb.csv" : csvOut + "-cb.csv";
     }
@@ -1399,6 +1453,7 @@ public class MVPComparison {
         private double sumCb = 0.0, sumCbSq = 0.0;
         private double sumTt = 0.0, sumTtSq = 0.0;
         private int count = 0;
+        private int deadlocks = 0;
         // D2: autoentrega (bytes por bloco, media do trial); trial sem medida (sentinela <0) nao entra
         private double sumSelf = 0.0, sumSelfSq = 0.0, sumSelfCons = 0.0;
         private int selfCount = 0, selfConsCount = 0;
@@ -1424,6 +1479,12 @@ public class MVPComparison {
             return Math.sqrt(Math.max(0, var));
         }
 
+        void addDeadlock() { deadlocks++; }
+
+        int deadlocks() { return deadlocks; }
+
+        int measured() { return count; }
+
         void addTrial(double tb, double cb, double tt) {
             sumTb += tb;
             sumTbSq += tb * tb;
@@ -1434,28 +1495,31 @@ public class MVPComparison {
             count++;
         }
 
-        double getAvgTb() { return count > 0 ? sumTb / count : 0.0; }
-        double getAvgCb() { return count > 0 ? sumCb / count : 0.0; }
+        // todos os trials travados (deadlocks > 0 e nenhum medido): nao medido = -1, nunca zero
+        double getAvgTb() { return count > 0 ? sumTb / count : (deadlocks > 0 ? -1.0 : 0.0); }
+        double getAvgCb() { return count > 0 ? sumCb / count : (deadlocks > 0 ? -1.0 : 0.0); }
         private boolean ttNotMeasured;
 
         void markTtNotMeasured() { ttNotMeasured = true; }
 
-        double getAvgTt() { return ttNotMeasured ? -1.0 : (count > 0 ? sumTt / count : 0.0); }
+        double getAvgTt() { return ttNotMeasured ? -1.0 : (count > 0 ? sumTt / count : (deadlocks > 0 ? -1.0 : 0.0)); }
 
         double getStdTb() {
+            if (count == 0 && deadlocks > 0) return -1.0;
             if (count <= 1) return 0.0;
             double var = (sumTbSq - (sumTb * sumTb) / count) / (count - 1);
             return Math.sqrt(Math.max(0, var));
         }
 
         double getStdCb() {
+            if (count == 0 && deadlocks > 0) return -1.0;
             if (count <= 1) return 0.0;
             double var = (sumCbSq - (sumCb * sumCb) / count) / (count - 1);
             return Math.sqrt(Math.max(0, var));
         }
 
         double getStdTt() {
-            if (ttNotMeasured) return -1.0;
+            if (ttNotMeasured || (count == 0 && deadlocks > 0)) return -1.0;
             if (count <= 1) return 0.0;
             double var = (sumTtSq - (sumTt * sumTt) / count) / (count - 1);
             return Math.sqrt(Math.max(0, var));
@@ -1572,7 +1636,14 @@ public class MVPComparison {
         scenario.setUniformBandwidthBps(uniformBandwidthBps);
         scenario.run();
         SimulationMetrics metrics = scenario.getMetrics();
-        metrics.setCbRede(CbRedeMedida.medir(scenario.getNetwork().getAllNodes(), metrics));
+        if (metrics.getBlockCount() > 0) {
+            metrics.setCbRede(CbRedeMedida.medir(scenario.getNetwork().getAllNodes(), metrics));
+        }
+        if (metrics.getBlockCount() == 0 && byzantine != null) {
+            // PBFT nao tem troca de visao: primario bizantino (equivocacao em t=0) trava a altura 1. Isso e MEDIDO (liveness perdida),
+            // nao falha: o laco conta o trial como travado e o -deadlock.csv declara; Tb, Cb e Tt nao medidos (nunca zero).
+            return metrics;
+        }
         if (metrics.getBlockCount() == 0) {
             throw new IllegalStateException("PBFT finalizou 0 blocos em " + duration
                     + " s: Tb e C_B nao medidos (nao serao registrados como zero)");
@@ -1673,7 +1744,7 @@ public class MVPComparison {
             }
             System.out.println("Running MCO2 scenario (" + numStakeholders + " nodes) ...");
             if (aoRodarCenarioParaTeste != null) {
-                aoRodarCenarioParaTeste.accept("MCO2");
+                aoRodarCenarioParaTeste.accept("MCO2", scenario);
             }
             scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();
@@ -1746,7 +1817,7 @@ public class MVPComparison {
             }
             System.out.println("Running Ambify (Parlia) scenario (" + numStakeholders + " nodes) ...");
             if (aoRodarCenarioParaTeste != null) {
-                aoRodarCenarioParaTeste.accept("AMBIFY");
+                aoRodarCenarioParaTeste.accept("AMBIFY", scenario);
             }
             scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();

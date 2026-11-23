@@ -133,6 +133,11 @@ public class ParliaBSCNetworkScenario extends AbstractScenario {
         return this.metrics;
     }
 
+    /** Config bizantina em uso ({@code null} = sem ataque). */
+    public ByzantineConfig getByzantineConfig() {
+        return byzantineConfig;
+    }
+
     public void setByzantineConfig(ByzantineConfig byzantineConfig) {
         this.byzantineConfig = byzantineConfig;
         if (this.metrics == null) this.metrics = new SimulationMetrics();
