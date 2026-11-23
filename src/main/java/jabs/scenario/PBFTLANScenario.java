@@ -1,5 +1,6 @@
 package jabs.scenario;
 
+import jabs.config.ByzantineConfig;
 import jabs.consensus.config.PBFTConsensusConfig;
 import jabs.log.EnhancedBlockFinalizationLogger;
 import jabs.metrics.SimulationMetrics;
@@ -39,6 +40,24 @@ public class PBFTLANScenario extends AbstractScenario {
 
     public jabs.network.networks.pbft.PBFTLocalLANNetwork getNetwork() {
         return (jabs.network.networks.pbft.PBFTLocalLANNetwork) network;
+    }
+
+    private ByzantineConfig byzantineConfig;
+
+    /**
+     * Ataque no PBFT puro (E2): a mesma configuracao do ARQ/Casper/Parlia (EQUIVOCATION no PRE_PREPARE, PREPARE e COMMIT).
+     * Universo = os n validadores; {@code getTotalValidators()} tem de ser {@code numNodes}. Chame antes de {@code run()}.
+     */
+    public void setByzantineConfig(ByzantineConfig byzantineConfig) {
+        if (byzantineConfig == null) {
+            throw new IllegalArgumentException("ByzantineConfig obrigatorio");
+        }
+        if (byzantineConfig.getTotalValidators() != numNodes) {
+            throw new IllegalArgumentException("ByzantineConfig.totalValidators=" + byzantineConfig.getTotalValidators()
+                    + " difere de numNodes=" + numNodes);
+        }
+        this.byzantineConfig = byzantineConfig;
+        this.metrics.setByzantineValidators(byzantineConfig.getByzantineCount());
     }
 
     private Long maxFutureHorizon;
@@ -99,6 +118,12 @@ public class PBFTLANScenario extends AbstractScenario {
         applyUniformBandwidth(network);
         network.populateNetwork(this.simulator, this.numNodes, new PBFTConsensusConfig(maxFutureHorizon, leaderPolicy,
                 pbftSignatureSizeBytes, pbftMessageOverheadBytes));
+        if (byzantineConfig != null) {
+            for (Object o : network.getAllNodes()) {
+                // sem try/catch: ataque nao implementado pelo protocolo deve falhar alto (criterio 4)
+                ((jabs.network.node.nodes.PeerBlockchainNode<?, ?>) o).getConsensusAlgorithm().setByzantineConfig(byzantineConfig);
+            }
+        }
     }
 
     @Override
