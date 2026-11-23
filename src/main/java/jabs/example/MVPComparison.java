@@ -315,7 +315,8 @@ public class MVPComparison {
         }
         Double t0 = jabs.log.LinkLoadRecorder.parseWindowStart(recordFlag, t0Flag);
         if (t0 != null) {
-            // Garantia de nao regressao so vale com -XX:hashCode=2: falha alto ANTES de qualquer simulacao (sem opt-out).
+            // Garantia so vale com -XX:hashCode=2 (nao regressao) ou 3 (baterias; so COM demanda e sem comparar BlockHashCode):
+            // falha alto ANTES de qualquer simulacao (sem opt-out).
             // So no caminho ligado; desligado nao carrega GarantiaHashCode nem consulta a JVM.
             jabs.log.GarantiaHashCode.exigir();
             System.out.println("[reprodutibilidade] registro de carga ligado: " + jabs.log.GarantiaHashCode.linhaReprodutibilidade());

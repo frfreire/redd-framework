@@ -6,7 +6,8 @@ import com.sun.management.HotSpotDiagnosticMXBean;
 
 /**
  * Impoe, nas execucoes reais que ligam o registro de carga do enlace (ADR-0012, M1a-1), a condicao da garantia de nao
- * regressao: a JVM tem de estar com {@code -XX:+UnlockExperimentalVMOptions -XX:hashCode=2} (decisao humana de 12/11:
+ * regressao: a JVM tem de estar com {@code -XX:+UnlockExperimentalVMOptions -XX:hashCode=2} (decisao humana de 12/11; nas
+ * BATERIAS {@code =3} tambem e aceito, decisao de 23/11/2026, ver {@link #VALOR_ACEITO_NAS_BATERIAS}:
  * a simulacao NAO foi tornada independente da ordem de hash; a garantia "ligar o registro nao altera nenhuma saida
  * existente" so vale com o hash de identidade fixado).
  *
@@ -69,12 +70,12 @@ public final class GarantiaHashCode {
         String lido = valorEfetivo == null ? "nao foi possivel ler o valor na JVM em execucao" : "efetivo=" + valorEfetivo;
         return "GARANTIA INVALIDA: o registro de carga do enlace (--load-record=true) so tem garantia de nao regressao"
                 + " com o hash de identidade da JVM fixado, e esta JVM nao o tem (hashCode " + lido + ", exigido="
-                + VALOR_EXIGIDO + " ou " + VALOR_ACEITO_NAS_BATERIAS + " nas baterias). Passe " + FLAGS + " na linha de comando da JVM (antes de -cp), nas execucoes"
-                + " das baterias tambem (ex.: scripts/jabs/nao_regressao.py --jvm-flag=-XX:+UnlockExperimentalVMOptions"
+                + VALOR_EXIGIDO + " ou " + VALOR_ACEITO_NAS_BATERIAS + " nas baterias). Passe " + FLAGS + " (nao regressao) ou -XX:hashCode=3 (baterias) na linha de comando da JVM (antes de -cp)"
+                + " (ex.: scripts/jabs/nao_regressao.py --jvm-flag=-XX:+UnlockExperimentalVMOptions"
                 + " --jvm-flag=-XX:hashCode=2). " + descricaoJvm();
     }
 
-    /** Falha alto se a JVM em execucao nao tem {@code hashCode=2} efetivo. */
+    /** Falha alto se a JVM em execucao nao tem {@code hashCode=2} (ou {@code 3}, baterias) efetivo. */
     public static void exigir() {
         String msg = mensagemSeInvalido(efetivo());
         if (msg != null) {
