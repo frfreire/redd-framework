@@ -40,6 +40,8 @@ def checar(raiz, bateria, entrada=None):
             if l["celula"] not in declaradas:
                 problemas.append("%s: celula sem .ok e nao declarada em nao_suportadas.txt" % l["celula"])
             continue
+        if l["bateria"] == "e2" and l["protocolo"] == "pbft" and l["phi"] > 0 and "deadlock.trialsDeadlock" not in l:
+            problemas.append("%s/%s: PBFT sob ataque sem -deadlock.csv (travados nao declarados)" % (l["celula"], l["trial"]))
         if l["faltando"]:
             problemas.append("%s/%s: arquivo(s) ausente(s): %s" % (l["celula"], l["trial"], l["faltando"]))
         for col in NAO_PODE_SER_MENOS_UM:
