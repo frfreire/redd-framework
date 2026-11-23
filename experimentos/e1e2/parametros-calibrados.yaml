@@ -1,0 +1,86 @@
+_origem: gerado por experimentos/e1e2/calibrar.py a partir do piloto; nenhum valor
+  foi escolhido a mao
+theta_hat_pbft_n128_institucional_tx_s: 184.4444
+lambda_B_tps: 4.611111
+m_timeout: 2
+por_n_W:
+  hotstuff|4|institucional:
+    hs_view_timeout: 0.2542
+  hotstuff|4|restrito:
+    hs_view_timeout: 0.4943
+  hotstuff|16|institucional:
+    hs_view_timeout: 0.3279
+  hotstuff|16|restrito:
+    hs_view_timeout: 1.5002
+  hotstuff|64|institucional:
+    hs_view_timeout: 0.7468
+  hotstuff|64|restrito:
+    hs_view_timeout: 5.8286
+  hotstuff|128|institucional:
+    hs_view_timeout: 1.4588
+  hotstuff|128|restrito:
+    hs_view_timeout: 12.4426
+  tendermint|4|institucional:
+    tm_propose_timeout: 0.1148
+    tm_prevote_timeout: 0.1148
+    tm_precommit_timeout: 0.1148
+  tendermint|4|restrito:
+    tm_propose_timeout: 0.2939
+    tm_prevote_timeout: 0.2939
+    tm_precommit_timeout: 0.2939
+  tendermint|16|institucional:
+    tm_propose_timeout: 0.1464
+    tm_prevote_timeout: 0.1464
+    tm_precommit_timeout: 0.1464
+  tendermint|16|restrito:
+    tm_propose_timeout: 1.046
+    tm_prevote_timeout: 1.046
+    tm_precommit_timeout: 1.046
+  tendermint|64|institucional:
+    tm_propose_timeout: 0.4765
+    tm_prevote_timeout: 0.4765
+    tm_precommit_timeout: 0.4765
+  tendermint|64|restrito:
+    tm_propose_timeout: 3.5081
+    tm_prevote_timeout: 3.5081
+    tm_precommit_timeout: 3.5081
+  tendermint|128|institucional:
+    tm_propose_timeout: 0.8298
+    tm_prevote_timeout: 0.8298
+    tm_precommit_timeout: 0.8298
+  tendermint|128|restrito:
+    tm_propose_timeout: 6.5109
+    tm_prevote_timeout: 6.5109
+    tm_precommit_timeout: 6.5109
+banda_restrita_mbps: 10
+periodo_s: 20
+sat_t: 6
+replicacoes: 10
+pbft_max_future_horizon: 1000
+hs_max_future_view_horizon: 1000
+hs_voter_encoding: BITMAP
+tm_max_future_horizon: 1000
+tm_proposer_signature_size: 64
+tx_gas: 21000
+duracao_por_protocolo:
+  pbft: 150
+  tendermint: 150
+  hotstuff: 150
+  pos_casper: 3000
+  posa_parlia: 1200
+janela_t0_por_protocolo:
+  pbft: 30
+  tendermint: 30
+  hotstuff: 30
+  pos_casper: 600
+  posa_parlia: 240
+duracao_s: 150
+janela_t0_s: 30
+_provisorios:
+- duracao_*
+- janela_t0_*
+- sat_t
+- replicacoes
+- periodo_s
+_provisorios_ate: analisar.py (Welch, r) e calibracao de sat_t contra falso positivo
+  de fila estavel
