@@ -1,6 +1,6 @@
 # ADR-0000 — Redesenho experimental: separação das escalas de governança e de mercado
 
-- **Status:** Aceita pelo humano em 22/11/2026, após a correção dos YAML de `.experimento/` (n ∈ {4,16,64,128}, sem perfil sazonal, E1 = 240 e E2 = 30 células, conferidos por `experimentos/e1e2/validar_yaml.py`). **O aceite dos coautores não foi dado nem consultado.** Antes: Proposta.
+- **Status:** Aceita pelo humano em 22/11/2026, após a correção dos YAML de `.experimento/` (n ∈ {4,16,64,128}, sem perfil sazonal, E1 = 240 e E2 = 30 células, conferidos por `experimentos/e1e2/validar_yaml.py`). **Coautores: não existem mais; o humano é o único autor (declarado em 22/11/2026), então o aceite dele é o aceite final e a pendência de coautoria está encerrada.** Antes: Proposta.
 - **Data:** 2026-10-29
 - **Depende de:** ADR-0001 (medição unificada de tráfego), ADR-0002 (pré-registro), ADR-0003 (escopo de protocolos)
 - **Substitui parcialmente:** fatores e níveis do pré-registro anterior (protocolo × regime × n ∈ {12, 36, 60} × φ)
