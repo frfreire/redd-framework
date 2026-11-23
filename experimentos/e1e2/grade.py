@@ -121,7 +121,7 @@ def comando(cel, params, entrada, saida, java="java"):
     L = a["fechamento_bloco"]["lote_max_tx"]
     s_tx = a["tx_B"]
     sig, ov = a["assinatura_individual_B"], a["overhead_mensagem_B"]
-    argv = [java, *a["hashcode_jvm"].split(), "-cp", "target/classes" + os.pathsep + params.get("classpath_extra", "target/dependency/*"),
+    argv = [java, *a.get("hashcode_jvm_baterias", a["hashcode_jvm"]).split(), "-cp", "target/classes" + os.pathsep + params.get("classpath_extra", "target/dependency/*"),
             "jabs.example.MVPComparison",
             "--protocols=" + PROTOCOLO_MVP[proto], "--validators=%d" % cel["n"], "--trials=%d" % params["replicacoes"],
             "--duration=%s" % params["duracao_s"], "--seed=%d" % SEMENTE_BASE[cel["bateria"]],

@@ -30,6 +30,7 @@ class GarantiaHashCodeTest {
     Path tmp;
 
     private static final List<String> HASH2 = List.of("-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=2");
+    private static final List<String> HASH3 = List.of("-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=3");
     private static final List<String> HASH5 = List.of("-XX:+UnlockExperimentalVMOptions", "-XX:hashCode=5");
 
     private static String java() {
@@ -96,9 +97,10 @@ class GarantiaHashCodeTest {
     // ---------------------------------------------------------------- funcao pura (sem JVM filha)
 
     @Test
-    void mensagemSoQuandoOValorNaoEDois() {
+    void mensagemSoQuandoOValorNaoEDoisNemTres() {
         assertNull(GarantiaHashCode.mensagemSeInvalido("2"));
-        for (String ruim : new String[]{"0", "1", "5", "", "02", null}) {
+        assertNull(GarantiaHashCode.mensagemSeInvalido("3")); // aceito nas baterias (decisao de 23/11/2026)
+        for (String ruim : new String[]{"0", "1", "4", "5", "", "02", "03", "23", null}) {
             String m = GarantiaHashCode.mensagemSeInvalido(ruim);
             assertNotNull(m, "valor " + ruim);
             assertTrue(m.startsWith("GARANTIA INVALIDA"), m);
@@ -151,6 +153,19 @@ class GarantiaHashCodeTest {
     }
 
     // ---------------------------------------------------------------- JVM filha: com a flag -> roda e registra
+
+    /** Baterias (decisao de 23/11/2026): hashCode=3 tambem satisfaz a garantia, e a linha declara o valor aceito nas baterias. */
+    @Test
+    void mvpComRegistroLigadoEHashCodeTresRodaERegistraNoCabecalho() throws Exception {
+        Saida s = mvp("mvp-hash3", HASH3, true);
+        assertEquals(0, s.rc(), s.texto());
+        assertTrue(s.texto().contains("[reprodutibilidade] registro de carga ligado: hashCode=3"), s.texto());
+        Path csv;
+        try (var st = Files.walk(tmp.resolve("mvp-hash3"))) {
+            csv = st.filter(p -> p.getFileName().toString().endsWith("-corrida.csv")).findFirst().orElseThrow();
+        }
+        assertTrue(Files.readString(csv, StandardCharsets.UTF_8).contains("# JVM: hashCode=3 (verificado na JVM em execucao; exigido=2 ou 3, baterias)"), csv.toString());
+    }
 
     @Test
     void mvpComRegistroLigadoEHashCodeDoisRodaERegistraNoCabecalho() throws Exception {
