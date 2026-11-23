@@ -932,6 +932,9 @@ public class MVPComparison {
         }
     }
 
+    /** So para teste: se nao nulo, e chamado com o protocolo logo antes de {@code scenario.run()} de MCO2/AMBIFY (injeta falha em tempo de execucao). */
+    static java.util.function.Consumer<String> aoRodarCenarioParaTeste = null;
+
     /** So para teste: liga/desliga a demanda do MVPComparison sem passar pela CLI. */
     static void setDemandParaTeste(jabs.demand.DemandFlags d) {
         demand = d;
@@ -1659,6 +1662,9 @@ public class MVPComparison {
                 demand.attach(scenario, "MCO2", seed, 0, 0, outputPath);
             }
             System.out.println("Running MCO2 scenario (" + numStakeholders + " nodes) ...");
+            if (aoRodarCenarioParaTeste != null) {
+                aoRodarCenarioParaTeste.accept("MCO2");
+            }
             scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();
             printBuiltNetwork(scenario, sizing, nodesMode, numStakeholders);
@@ -1725,6 +1731,9 @@ public class MVPComparison {
                 demand.attach(scenario, "AMBIFY", seed, 0, 0, outputPath);
             }
             System.out.println("Running Ambify (Parlia) scenario (" + numStakeholders + " nodes) ...");
+            if (aoRodarCenarioParaTeste != null) {
+                aoRodarCenarioParaTeste.accept("AMBIFY");
+            }
             scenario.setUniformBandwidthBps(uniformBandwidthBps);
             scenario.run();
             printBuiltNetwork(scenario, sizing, nodesMode, numStakeholders);
