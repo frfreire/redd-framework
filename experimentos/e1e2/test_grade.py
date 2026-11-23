@@ -59,9 +59,25 @@ class Grade(unittest.TestCase):
             a = " ".join(grade.comando(c, P, ENTRADA, "out"))
             if c["phi"] > 0:
                 self.assertIn("--attack=EQUIVOCATION", a, c["id"])
-                self.assertIn("--byzantine-count=%d" % grade.contagem_de_ataque(c["phi"], c["n"]), a, c["id"])
+                f = grade.contagem_de_ataque(c["phi"], c["n"], c["protocolo"])
+                self.assertIn("--byzantine-count=%d " % f if not a.endswith(str(f)) else "--byzantine-count=%d" % f, a, c["id"])
+                excede = f > grade.limite_bft(grade.universo_do_sorteio(c["protocolo"], c["n"]))
+                self.assertEqual("--allow-beyond-bft-threshold=true" in a, excede, c["id"])
             else:
                 self.assertNotIn("--attack", a, c["id"])
+
+    def test_phi_sobre_os_validadores_do_protocolo(self):
+        self.assertEqual(grade.universo_do_sorteio("posa_parlia", 16), 5)
+        self.assertEqual(grade.universo_do_sorteio("pbft", 16), 16)
+        self.assertEqual(grade.universo_do_sorteio("posa_parlia", 4), 1)
+        self.assertEqual(grade.universo_do_sorteio("posa_parlia", 128), 38)
+        self.assertEqual([grade.contagem_de_ataque(p, 16, "posa_parlia") for p in (0.0, 0.10, 0.30)], [0, 1, 2])
+        self.assertEqual([grade.contagem_de_ataque(p, 16, "pos_casper") for p in (0.0, 0.10, 0.30)], [0, 2, 5])
+        cs = {(c["protocolo"], c["phi"]): c for c in grade.celulas("e2", ENTRADA)}
+        self.assertEqual(cs[("posa_parlia", 0.3)]["f"], 2)
+        self.assertEqual(cs[("posa_parlia", 0.3)]["universo"], 5)
+        self.assertEqual(cs[("posa_parlia", 0.3)]["phi_efetivo"], 0.4)  # fracao efetiva declarada
+        self.assertEqual(cs[("pbft", 0.3)]["phi_efetivo"], round(5 / 16, 4))
 
     def test_contagem_de_ataque(self):
         self.assertEqual(grade.contagem_de_ataque(0.10, 16), 2)
