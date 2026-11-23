@@ -122,6 +122,31 @@ class Deadlock(unittest.TestCase):
             self.assertEqual(linhas[0]["deadlock.trialsMedidos"], "8")
 
 
+class Travado(unittest.TestCase):
+    def test_marcador_do_trial_travado_e_phi_efetivo_no_consolidado(self):
+        e = grade.carregar_entrada()
+        cs = grade.celulas("e2", e)
+        parlia = next(c for c in cs if c["protocolo"] == "posa_parlia" and c["phi"] == 0.3)
+        pbft = next(c for c in cs if c["protocolo"] == "pbft" and c["phi"] > 0)
+        with tempfile.TemporaryDirectory() as d:
+            for c in cs:
+                celula_falsa(d, c, trials=3)
+            for c in cs:
+                if c["protocolo"] == "pbft" and c["phi"] > 0:
+                    (Path(d) / c["id"] / "r-deadlock.csv").write_text("Protocol;n;trials;trialsDeadlock;trialsMedidos" + chr(10) + "PBFT;16;3;1;2" + chr(10))
+            # o trial 1 do PBFT travou: corrida/demanda com valores neutros (-1 em SentTotal seria acusado se nao fosse travado)
+            (Path(d) / pbft["id"] / "p-4v-t1-travado.flag").write_text("travado")
+            (Path(d) / pbft["id"] / "p-4v-t1-corrida.csv").write_text("# c" + chr(10) + "Seed,SentTotal_B,RecvTotal_B,U_run_max" + chr(10) + "1,-1,-1,-1" + chr(10))
+            self.assertEqual(checar.checar(d, "e2", e), [], "trial travado nao e acusado como -1 indevido")
+            linhas = [l for l in coletar.consolidar(d, "e2", e) if l["celula"] == pbft["id"]]
+            self.assertEqual(sorted(l["travado"] for l in linhas), ["0", "0", "1"])
+            lp = next(l for l in coletar.consolidar(d, "e2", e) if l["celula"] == parlia["id"])
+            self.assertEqual((lp["universo"], lp["f"], lp["phi_efetivo"]), (5, 2, 0.4))  # fracao efetiva declarada
+            # sem o marcador o -1 volta a ser acusado
+            (Path(d) / pbft["id"] / "p-4v-t1-travado.flag").unlink()
+            self.assertTrue(any("SentTotal_B" in x for x in checar.checar(d, "e2", e)))
+
+
 class Integridade(unittest.TestCase):
     def test_faltante_nao_declarada_diverge_e_declarada_passa(self):
         e = grade.carregar_entrada()

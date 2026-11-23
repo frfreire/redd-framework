@@ -29,7 +29,8 @@ def consolidar(raiz, bateria, entrada=None):
     for cel in grade.celulas(bateria, e):
         d = Path(raiz) / cel["id"]
         base = {"celula": cel["id"], "bateria": bateria, "protocolo": cel["protocolo"], "n": cel["n"], "mult": cel["mult"],
-                "regime": cel["regime"], "W": cel["W"], "phi": cel["phi"]}
+                "regime": cel["regime"], "W": cel["W"], "phi": cel["phi"], "universo": cel.get("universo", cel["n"]),
+                "f": cel.get("f", 0), "phi_efetivo": cel.get("phi_efetivo", cel["phi"])}
         if not (d / ".ok").exists():
             saida.append(dict(base, estado="NAO_MEDIDO", faltando="celula"))
             continue
@@ -44,6 +45,7 @@ def consolidar(raiz, bateria, entrada=None):
         for pref in sorted(set(corridas) | set(demandas)):
             linha = dict(base, estado="OK", trial=pref, faltando="")
             linha.update(dead)
+            linha["travado"] = "1" if (d / (pref + "-travado.flag")).exists() else "0"
             falt = []
             for rot, mapa in (("corrida", corridas), ("demanda", demandas)):
                 regs = ler_csv(mapa[pref]) if pref in mapa else []

@@ -135,6 +135,18 @@ class MVPComparisonAtaqueNovosProtocolosTest {
         List<String> dl = Files.readAllLines(tmp.resolve("o/r-deadlock.csv"));
         assertEquals("Protocol;n;trials;trialsDeadlock;trialsMedidos", dl.get(0));
         assertEquals("PBFT;16;9;1;8", dl.get(1));
+        assertEquals(2, dl.size(), "cabecalho + 1 linha");
+        // o trial que travou e MARCADO (os arquivos por corrida dele tem aspecto de normal): so o trial 8
+        try (java.util.stream.Stream<Path> s = Files.walk(tmp.resolve("o"))) {
+            List<String> flags = s.map(p -> p.getFileName().toString()).filter(n -> n.endsWith("-travado.flag")).sorted().toList();
+            assertEquals(List.of("pbft-16v-t8-travado.flag"), flags);
+        }
+        // repetir no MESMO diretorio nao duplica o -deadlock.csv (truncado a cada execucao)
+        MVPComparison.main(new String[] {"--protocols=PBFT", "--validators=16", "--trials=9", "--duration=20", "--seed=6000000",
+                "--n-semantics=nodes", "--pbft-max-future-horizon=1000", "--pbft-leader-policy=STABLE", "--pbft-signature-size=64",
+                "--pbft-message-overhead=10", "--attack=EQUIVOCATION", "--byzantine-count=2", "--output=" + tmp.resolve("o"),
+                "--csv-out=" + tmp.resolve("o/r.csv")});
+        assertEquals(dl, Files.readAllLines(tmp.resolve("o/r-deadlock.csv")), "idempotente");
         String linha = linhaDeDados(tmp.resolve("o/r.csv"), "PBFT");
         assertTrue(!linha.contains(";0.000000;0.000000;0.000000"), "medido com os 8 trials nao travados: " + linha);
         // sem ataque nunca ha arquivo de deadlock
@@ -162,6 +174,15 @@ class MVPComparisonAtaqueNovosProtocolosTest {
             }
         }
         throw new AssertionError("nenhuma semente travou o trial unico (n=4, f=1)");
+    }
+
+    /** Universo do sorteio tambem no modo legacy (n pedido nao e o numero de nos): 0,3n mineradores e 0,7n stakeholders, truncados. */
+    @Test
+    void universoDoSorteioNoModoLegacy() {
+        assertEquals(4, MVPComparison.universoDoSorteio(List.of("AMBIFY"), 16, false));   // (int)(16*0,3) mineradores
+        assertEquals(15, MVPComparison.universoDoSorteio(List.of("MCO2"), 16, false));    // 4 + 11 nos (nao 16)
+        assertEquals(16, MVPComparison.universoDoSorteio(List.of("PBFT", "HOTSTUFF"), 16, false));
+        assertEquals(16, MVPComparison.universoDoSorteio(List.of("MCO2"), 16, true));
     }
 
     /** phi sobre os validadores do protocolo: o universo do Parlia (mineradores) limita a contagem e a faixa BFT. */

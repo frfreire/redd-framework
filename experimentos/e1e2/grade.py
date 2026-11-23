@@ -107,10 +107,6 @@ def contagem_de_ataque(phi, n, proto="pbft"):
     return int(phi * universo_do_sorteio(proto, n) + 0.5)
 
 
-def _contagem_de_ataque_antiga(phi, n):
-    """Numero de bizantinos para a fracao phi: arredonda a meio para cima (phi=0,10 e n=16 dao 2; 0,30 da 5). Documentar no resultado."""
-    return int(phi * n + 0.5)
-
 
 def comando(cel, params, entrada, saida, java="java"):
     """Linha de comando (lista) do MVPComparison para a celula. Levanta KeyError se faltar parametro calibrado."""
@@ -118,7 +114,7 @@ def comando(cel, params, entrada, saida, java="java"):
     proto = cel["protocolo"]
     exigir(params, PARAMS_COMUNS + PARAMS_POR_PROTOCOLO[proto], cel["id"])
     if cel["phi"] > 0 and proto not in ATAQUE_SUPORTADO:
-        raise ValueError("%s: o MVPComparison nao aplica --attack em %s (so HOTSTUFF/TENDERMINT)" % (cel["id"], proto))
+        raise ValueError("%s: o MVPComparison nao aplica --attack em %s (protocolos atacaveis: %s)" % (cel["id"], proto, ", ".join(sorted(ATAQUE_SUPORTADO))))
     saida = Path(saida)
     w_mbps = params.get("banda_restrita_mbps", a["banda_no_mbps"]["restrito"]) if cel["W"] == "restrito" \
         else a["banda_no_mbps"]["institucional"]

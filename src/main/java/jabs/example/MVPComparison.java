@@ -97,6 +97,7 @@ public class MVPComparison {
         int trials = Integer.parseInt(requiredRunFlag(cli, "trials"));
         double defaultDuration = Double.parseDouble(cli.getOrDefault("duration", "600"));
         long baseSeed = Long.parseLong(requiredRunFlag(cli, "seed"));
+        deadlockCsvIniciado = false;
         demand = jabs.demand.DemandFlags.parse(cli, protocolList.stream().map(MVPComparison::normalizeProtocol).collect(java.util.stream.Collectors.toList()));
         uniformBandwidthBps = parseNodeBandwidthBps(cli); // ADR-0015 Q17-A: opcional; ausente = banda de cada protocolo (sempre reatribuido)
         String outputRoot = cli.getOrDefault("output", "output/mvp-validation");
@@ -195,6 +196,9 @@ public class MVPComparison {
                         
                         if (metrics.getBlockCount() == 0 && hotStuffByzantine != null && "PBFT".equals(normalizeProtocol(protocol))) {
                             acc.addDeadlock(); // medido, nao falha (ver runPbftScenario); fora de Tb, Cb e Tt
+                            // marca QUAL trial travou: os arquivos por corrida (-corrida/-demanda) desse trial tem aspecto de normal
+                            Files.writeString(java.nio.file.Paths.get(outputRoot + "/" + protocol.toLowerCase() + "-" + validators
+                                    + "v-t" + trial + "-travado.flag"), "travado" + System.lineSeparator());
                             System.out.println("      ~ deadlock (0 blocos sob ataque): trial contado como travado");
                             continue;
                         }
@@ -227,9 +231,11 @@ public class MVPComparison {
                 if (!noAttack(hotStuffAttack) && "PBFT".equals(normalizeProtocol(protocol))) {
                     // E2 (decisao humana): 0 blocos e resultado; declara quantos trials travaram, de quantos
                     String dl = deadlockCsvPath(csvOut);
-                    boolean novo = !Files.exists(java.nio.file.Paths.get(dl));
+                    boolean novo = !deadlockCsvIniciado; // 1a linha desta execucao: trunca e escreve o cabecalho
+                    deadlockCsvIniciado = true;
                     try (java.io.BufferedWriter bw = Files.newBufferedWriter(java.nio.file.Paths.get(dl),
-                            java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND)) {
+                            java.nio.file.StandardOpenOption.CREATE, novo ? java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
+                                    : java.nio.file.StandardOpenOption.APPEND, java.nio.file.StandardOpenOption.WRITE)) {
                         if (novo) {
                             bw.write("Protocol;n;trials;trialsDeadlock;trialsMedidos\n");
                         }
@@ -1260,6 +1266,9 @@ public class MVPComparison {
     }
 
     /** {@code .../mvp-results.csv} -&gt; {@code .../mvp-results-cb.csv} (sufixo antes da extensao; sem extensao, anexa). */
+    /** O -deadlock.csv desta execucao ja foi iniciado (truncado)? Reiniciado a cada main: repeticao no mesmo diretorio nao duplica. */
+    private static boolean deadlockCsvIniciado = false;
+
     /** Arquivo de deadlocks do PBFT sob ataque (so e criado com ataque ativo no PBFT). */
     static String deadlockCsvPath(String csvOut) {
         return csvOut.endsWith(".csv") ? csvOut.substring(0, csvOut.length() - 4) + "-deadlock.csv" : csvOut + "-deadlock.csv";
