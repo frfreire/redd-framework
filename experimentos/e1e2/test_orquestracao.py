@@ -100,6 +100,88 @@ class Coletar(unittest.TestCase):
             self.assertEqual(sum(1 for l in linhas if l["estado"] == "NAO_MEDIDO"), 19)
 
 
+class Deadlock(unittest.TestCase):
+    def test_deadlock_vira_coluna_e_pbft_sob_ataque_exige_o_arquivo(self):
+        e = grade.carregar_entrada()
+        cs = grade.celulas("e2", e)
+        pbft = next(c for c in cs if c["protocolo"] == "pbft" and c["phi"] > 0)
+        with tempfile.TemporaryDirectory() as d:
+            for c in cs:
+                celula_falsa(d, c)
+            # sem o arquivo: a celula PBFT sob ataque diverge
+            ps = [p for p in checar.checar(d, "e2", e) if pbft["id"] in p]
+            self.assertEqual(len(ps), 1)
+            self.assertIn("deadlock", ps[0])
+            for c in cs:
+                if c["protocolo"] == "pbft" and c["phi"] > 0:
+                    (Path(d) / c["id"] / "r-deadlock.csv").write_text("Protocol;n;trials;trialsDeadlock;trialsMedidos" + chr(10) + "PBFT;16;9;1;8" + chr(10))
+                    (Path(d) / c["id"] / "p-4v-t0-travado.flag").write_text("travado")
+            # com o arquivo: sem problema, e as colunas aparecem no consolidado
+            self.assertEqual(checar.checar(d, "e2", e), [])
+            linhas = [l for l in coletar.consolidar(d, "e2", e) if l["celula"] == pbft["id"]]
+            self.assertEqual(linhas[0]["deadlock.trialsDeadlock"], "1")
+            self.assertEqual(linhas[0]["deadlock.trialsMedidos"], "8")
+
+
+class Travado(unittest.TestCase):
+    def test_marcador_do_trial_travado_e_phi_efetivo_no_consolidado(self):
+        e = grade.carregar_entrada()
+        cs = grade.celulas("e2", e)
+        parlia = next(c for c in cs if c["protocolo"] == "posa_parlia" and c["phi"] == 0.3)
+        pbft = next(c for c in cs if c["protocolo"] == "pbft" and c["phi"] > 0)
+        with tempfile.TemporaryDirectory() as d:
+            for c in cs:
+                celula_falsa(d, c, trials=3)
+            for c in cs:
+                if c["protocolo"] == "pbft" and c["phi"] > 0:
+                    (Path(d) / c["id"] / "r-deadlock.csv").write_text("Protocol;n;trials;trialsDeadlock;trialsMedidos" + chr(10) + "PBFT;16;3;1;2" + chr(10))
+                    if c["id"] != pbft["id"]:
+                        (Path(d) / c["id"] / "p-4v-t1-travado.flag").write_text("travado")
+            # o trial 1 do PBFT travou: corrida/demanda com valores neutros (-1 em SentTotal seria acusado se nao fosse travado)
+            (Path(d) / pbft["id"] / "p-4v-t1-travado.flag").write_text("travado")
+            (Path(d) / pbft["id"] / "p-4v-t1-corrida.csv").write_text("# c" + chr(10) + "Seed,SentTotal_B,RecvTotal_B,U_run_max" + chr(10) + "1,-1,-1,-1" + chr(10))
+            self.assertEqual(checar.checar(d, "e2", e), [], "trial travado nao e acusado como -1 indevido")
+            linhas = [l for l in coletar.consolidar(d, "e2", e) if l["celula"] == pbft["id"]]
+            self.assertEqual(sorted(l["travado"] for l in linhas), ["0", "0", "1"])
+            lp = next(l for l in coletar.consolidar(d, "e2", e) if l["celula"] == parlia["id"])
+            self.assertEqual((lp["universo"], lp["f"], lp["phi_efetivo"]), (5, 2, 0.4))  # fracao efetiva declarada
+            # sem o marcador o -1 volta a ser acusado
+            (Path(d) / pbft["id"] / "p-4v-t1-travado.flag").unlink()
+            self.assertTrue(any("SentTotal_B" in x for x in checar.checar(d, "e2", e)))
+
+
+class Consistencia(unittest.TestCase):
+    def test_flags_devem_bater_com_o_deadlock_csv_e_a_repeticao_limpa_marcadores_velhos(self):
+        e = grade.carregar_entrada()
+        cs = grade.celulas("e2", e)
+        pbft = next(c for c in cs if c["protocolo"] == "pbft" and c["phi"] > 0)
+        with tempfile.TemporaryDirectory() as d:
+            for c in cs:
+                celula_falsa(d, c, trials=3)
+                if c["protocolo"] == "pbft" and c["phi"] > 0:
+                    (Path(d) / c["id"] / "r-deadlock.csv").write_text("Protocol;n;trials;trialsDeadlock;trialsMedidos" + chr(10) + "PBFT;16;3;1;2" + chr(10))
+                    (Path(d) / c["id"] / "p-4v-t1-travado.flag").write_text("travado")
+            self.assertEqual(checar.checar(d, "e2", e), [])
+            (Path(d) / pbft["id"] / "p-4v-t1-travado.flag").unlink()  # flag perdido: o B1 reabriria
+            self.assertTrue(any("marcados travados" in x for x in checar.checar(d, "e2", e)))
+            (Path(d) / pbft["id"] / "p-4v-t1-travado.flag").write_text("x")
+            (Path(d) / pbft["id"] / "p-4v-t2-travado.flag").write_text("x")  # flag a mais
+            self.assertTrue(any("marcados travados" in x for x in checar.checar(d, "e2", e)))
+
+    def test_repeticao_apaga_marcadores_da_execucao_anterior(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "p-4v-t8-travado.flag").write_text("x")
+            (Path(d) / "mvp-results-deadlock.csv").write_text("velho")
+            vistos = []
+
+            def runner(argv, **kw):
+                vistos.append(sorted(p.name for p in Path(d).iterdir()))
+                (Path(d) / "mvp-results.csv").write_text("x")
+                return R(0)
+            executar.rodar_celula(CEL, ["x"], d, 5, d, runner)
+            self.assertEqual(vistos[0], [], "antes de rodar, marcador e deadlock velhos foram removidos")
+
+
 class Integridade(unittest.TestCase):
     def test_faltante_nao_declarada_diverge_e_declarada_passa(self):
         e = grade.carregar_entrada()
