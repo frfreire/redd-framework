@@ -105,6 +105,7 @@ class GarantiaHashCodeTest {
             assertNotNull(m, "valor " + ruim);
             assertTrue(m.startsWith("GARANTIA INVALIDA"), m);
             assertTrue(m.contains("-XX:+UnlockExperimentalVMOptions -XX:hashCode=2"), m);
+            assertTrue(m.contains("exigido=2 ou 3 nas baterias") && m.contains("-XX:hashCode=3"), m);
         }
     }
 
