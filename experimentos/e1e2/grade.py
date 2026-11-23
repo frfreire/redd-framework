@@ -108,8 +108,23 @@ def contagem_de_ataque(phi, n, proto="pbft"):
 
 
 
+def resolver_params(params, cel):
+    """Parametros efetivos da celula: os globais, sobrescritos por `por_n_W["<proto>|<n>|<W>"]` (timeouts por n e enlace) e por
+    `duracao_por_protocolo` / `janela_t0_por_protocolo` (duracao e fim do transiente por protocolo)."""
+    p = dict(params)
+    if "classpath_extra" not in p:  # classpath das dependencias do build (mvn dependency:build-classpath em target/cp.txt)
+        cp = RAIZ / "target" / "cp.txt"
+        p["classpath_extra"] = cp.read_text().strip() if cp.exists() else "target/dependency/*"
+    p.update(params.get("por_n_W", {}).get("%s|%d|%s" % (cel["protocolo"], cel["n"], cel["W"]), {}))
+    for chave, alvo in (("duracao_por_protocolo", "duracao_s"), ("janela_t0_por_protocolo", "janela_t0_s")):
+        if cel["protocolo"] in params.get(chave, {}):
+            p[alvo] = params[chave][cel["protocolo"]]
+    return p
+
+
 def comando(cel, params, entrada, saida, java="java"):
     """Linha de comando (lista) do MVPComparison para a celula. Levanta KeyError se faltar parametro calibrado."""
+    params = resolver_params(params, cel)
     a = entrada["A_fixos"]
     proto = cel["protocolo"]
     exigir(params, PARAMS_COMUNS + PARAMS_POR_PROTOCOLO[proto], cel["id"])
