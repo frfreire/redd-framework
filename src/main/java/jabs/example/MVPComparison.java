@@ -213,7 +213,11 @@ public class MVPComparison {
                         }
                         acc.addSelfDelivery(metrics.getAverageSelfDeliveryBytesPerBlock(),
                             metrics.getAverageSelfDeliveryConsensusBytesPerBlock());
-                        
+                        if (demand != null) {
+                            escreverTtExato(outputRoot + "/" + protocol.toLowerCase() + "-" + validators + "v-t" + trial + "-tt.csv",
+                                    metrics, demand.getT0(), runSeed);
+                        }
+
                         if (cbPool != null && metrics.getCbRede() != null) {
                             cbPool.add(metrics.getCbRede());
                         }
@@ -1267,6 +1271,19 @@ public class MVPComparison {
     }
 
     /** {@code .../mvp-results.csv} -&gt; {@code .../mvp-results-cb.csv} (sufixo antes da extensao; sem extensao, anexa). */
+    /**
+     * CV2 (L_tx p95): latencia por tx (finalizacao - chegada) so das tx com chegada REGISTRADA, finalizadas em t >= t0, sem o fallback
+     * por criacao do bloco. Arquivo novo por trial (`-tt.csv`); nao altera nenhuma saida existente. NaN vira "NA" (nunca zero).
+     */
+    static void escreverTtExato(String caminho, jabs.metrics.SimulationMetrics m, double t0, long seed) throws IOException {
+        java.util.function.DoubleFunction<String> f = v -> Double.isNaN(v) ? "NA" : String.format(java.util.Locale.ROOT, "%.6f", v);
+        Files.writeString(java.nio.file.Paths.get(caminho),
+                "Seed;t0_s;NTx;Tt_p50_s;Tt_p95_s;Tt_p99_s;Tt_max_s" + System.lineSeparator()
+                        + seed + ";" + t0 + ";" + m.getRegisteredTxLatencyCount(t0) + ";" + f.apply(m.getRegisteredTxLatencyQuantile(50, t0)) + ";"
+                        + f.apply(m.getRegisteredTxLatencyQuantile(95, t0)) + ";" + f.apply(m.getRegisteredTxLatencyQuantile(99, t0)) + ";"
+                        + f.apply(m.getRegisteredTxLatencyQuantile(100, t0)) + System.lineSeparator());
+    }
+
     /** Protocolos em que "0 blocos sob ataque" e resultado (deadlock), nao falha: PBFT (decisao do humano) e HotStuff (emenda 3). */
     static boolean deadlockEhResultado(String protocol) {
         String p = normalizeProtocol(protocol);

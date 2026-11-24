@@ -42,7 +42,10 @@ public class SimulationMetrics {
     private double totalConfirmationTime;  // in seconds
     private int confirmationCount;         // number of confirmed transactions
     private List<Long> confirmationLatencies;  // in milliseconds (for percentile calculation)
-    
+    // L_tx exato (CV2): latencia (finalizacao - chegada) so das tx com instante de chegada REGISTRADO (sem o fallback por criacao do
+    // bloco), sem o corte de MAX_LIST_SIZE. Doubles em segundos.
+    private final List<double[]> registeredTxLatencies = new ArrayList<>(); // {instante de finalizacao, latencia}
+
     // Metric 4: Byzantine Fault Tolerance (BFT)
     private int byzantineValidators;       // malicious nodes
     private int totalValidators;
@@ -192,6 +195,22 @@ public class SimulationMetrics {
     /**
      * Get average transaction confirmation latency in seconds
      */
+    public void recordRegisteredTxLatency(double finalizationTime, double latencySeconds) {
+        registeredTxLatencies.add(new double[] {finalizationTime, latencySeconds});
+    }
+
+    /** Quantil (0..100) da latencia das tx COM chegada registrada finalizadas em t >= t0 (CV2, L_tx p95); NaN se nao ha nenhuma. */
+    public double getRegisteredTxLatencyQuantile(double percentile, double t0) {
+        double[] v = registeredTxLatencies.stream().filter(x -> x[0] >= t0).mapToDouble(x -> x[1]).sorted().toArray();
+        if (v.length == 0) return Double.NaN;
+        int i = (int) Math.ceil((percentile / 100.0) * v.length) - 1;
+        return v[Math.max(0, Math.min(i, v.length - 1))];
+    }
+
+    public int getRegisteredTxLatencyCount(double t0) {
+        return (int) registeredTxLatencies.stream().filter(x -> x[0] >= t0).count();
+    }
+
     public double getAverageTransactionConfirmationLatency() {
         return confirmationCount == 0 ? 0 : totalConfirmationTime / confirmationCount;
     }
