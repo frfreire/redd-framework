@@ -32,3 +32,7 @@
 {"id": "e2-pos_casper-n16-phi0.1-mmpp2", "tentativa": 1, "estado": "OK", "rc": 0, "segundos": 15.8}
 {"id": "e2-pos_casper-n16-phi0.3-poisson", "tentativa": 1, "estado": "OK", "rc": 0, "segundos": 15.3}
 {"id": "e2-pos_casper-n16-phi0.3-mmpp2", "tentativa": 1, "estado": "OK", "rc": 0, "segundos": 15.3}
+{"id": "e2-hotstuff-n16-phi0.1-poisson", "tentativa": 1, "estado": "OK", "rc": 0, "segundos": 21.6}
+{"id": "e2-hotstuff-n16-phi0.1-mmpp2", "tentativa": 1, "estado": "OK", "rc": 0, "segundos": 21.8}
+{"id": "e2-hotstuff-n16-phi0.3-poisson", "tentativa": 1, "estado": "OK", "rc": 0, "segundos": 23.8}
+{"id": "e2-hotstuff-n16-phi0.3-mmpp2", "tentativa": 1, "estado": "OK", "rc": 0, "segundos": 22.0}
