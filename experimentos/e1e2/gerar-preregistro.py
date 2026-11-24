@@ -134,12 +134,17 @@ def main():
     w("")
     w("## 9. Instrumento, limitações declaradas e tabela de artefatos")
     w("")
-    w("- **Comando por célula:** `grade.py comando` (JVM `%s`). Ambiente: Windows 11, Java 21.0.8 (HotSpot), Maven 3.9.x; análise: numpy 2.5.5, scipy 1.18.1, statsmodels 0.15.0."
+    w("- **Comando por célula:** `grade.py comando` (JVM `%s`). Ambiente: Windows 11, Java 21.0.8 (HotSpot), Maven 3.9.11; análise: numpy 2.5.5, scipy 1.18.1, statsmodels 0.15.0."
       % e["A_fixos"]["hashcode_jvm_baterias"])
     w("- **Limitações (declaradas, não corrigidas):** (1) Casper e Parlia saturam já em 10·λ_B (capacidade ~6,7 e ≤ 33 tx/s contra 46 e 461 tx/s oferecidos); "
-      "(2) Θ do Casper pode sair NOT_MEASURED (finaliza em rajadas por checkpoint); (3) tx de bloco abandonado não volta à fila (`TakenNotConfirmed` declara; Casper 3–10%% do Taken); "
+      "(2) Θ do Casper pode sair NOT_MEASURED (finaliza em rajadas por checkpoint); (3) tx de bloco abandonado não volta à fila (`TakenNotConfirmed` declara; Casper de 3% a ~10% do Taken); "
       "(4) a fila é global e não há tráfego de difusão de transações nem fechamento por tempo T; (5) o limiar `sat_t` não é portável entre protocolos e cargas; "
-      "(6) o C_nó do Casper não é comparável com o do PBFT/HotStuff; (7) o ADR-0008 e o ADR-0014 seguem Propostos e não travam o experimento.")
+      "(6) o C_nó do Casper não é comparável com o do PBFT/HotStuff e os votos de Casper/Parlia entram no C_nó mas não no C_B; "
+      "(7) o ADR-0008 e o ADR-0014 seguem Propostos e não travam o experimento; "
+      "(8) a duração por protocolo e o período P = 20 s **não derivam de Welch** (só o fim do transiente e r); os timeouts de HotStuff e Tendermint são "
+      "2 × Tb medido por (protocolo, n, enlace) no piloto — operacionalização declarada de 'RTT medido'; "
+      "(9) o humano decidiu manter Casper e Parlia no E1 como estão e declarar a limitação nos resultados; "
+      "(10) o encadeamento do `analisar.py` com o consolidado das baterias é escrito depois e não altera as regras acima (a biblioteca estatística já está nos artefatos).")
     w("- **Não feito por mim:** nenhum veredito científico; nenhuma aprovação em nome do humano.")
     w("")
     w("### Artefatos (SHA-256)")
