@@ -118,7 +118,8 @@ def candidatos(e1, val, entrada, metrica="Tb"):
             for L in lim["L_max_s"]:
                 for m in (1, 10, 100):
                     x = n_max_modelo(prever, m, L, nmin)
-                    r["n_max"]["%gs|d%d" % (L, m)] = {"n_max": x, "dentro_da_faixa_validada": bool(ok and x is not None and nmin <= x <= nval)}
+                    # a validacao so tem demanda x10 e x100: d1 nunca e "validado"
+                    r["n_max"]["%gs|d%d" % (L, m)] = {"n_max": x, "dentro_da_faixa_validada": bool(ok and m in (10, 100) and x is not None and nmin <= x <= nval)}
             out[proto][mod] = r
     return out
 
@@ -132,9 +133,10 @@ def cv1a(linhas, params, entrada):
     for proto in sorted({l["protocolo"] for l in linhas}):
         for n in sorted({l["n"] for l in linhas if l["protocolo"] == proto}):
             ths = [l["Theta"] for l in linhas if l["protocolo"] == proto and l["n"] == n and l["W"] == "institucional"
-                   and l["mult"] == 100 and l["Theta"] is not None]
+                   and l["regime"] == "poisson" and l["mult"] == 100 and l["Theta"] is not None]
             th = float(np.median(ths)) if ths else None
-            res.append({"protocolo": proto, "n": n, "theta_hat": th, "replicacoes_saturadas": len(ths),
+            res.append({"protocolo": proto, "n": n, "theta_hat": th, "theta_nota": None if th is not None else "NAO_SATUROU (capacidade maior que a carga de 100 lambda_B; nao e NAO_MEDIDO)",
+                        "replicacoes_saturadas": len(ths),
                         "lambda_pico": {"d%d" % m: rho * m * lam for m in (1, 10, 100)},
                         "theta_ge_lambda_pico": {"d%d" % m: (None if th is None else bool(th >= rho * m * lam)) for m in (1, 10, 100)}})
     return {"razao_pico_media": rho, "lambda_B_tps": lam, "linhas": res}
@@ -161,6 +163,7 @@ def fronteira_observada(linhas, campo, limiares, protos):
                         break
                     ate = n
                 fr["%g" % L] = ate
+                fr["%g_censurado" % L] = bool(ate == list(med)[-1])  # a grade nao viola o limiar: o n_max real e >= este n
             out["%s|d%d" % (proto, m)] = {"mediana_por_n": med, "n_max_observado": fr}
     return out
 
@@ -201,9 +204,10 @@ def reforco(raiz, params, corte):
 def relatorio(raiz_e1, raiz_cv2, raiz_val, corte, params, entrada, raiz_ref=None):
     e1, aus1 = analisar.dataset(raiz_e1, "e1", params, corte)
     val, ausv = analisar.dataset(raiz_val, "validacao", params, corte)
+    # CV1a (Poisson, 100 lambda_B) usa tambem os n = 256, 400, 800 da validacao
     lim = entrada["B_regras"]["limiares_descritivos"]
     rel = {"e1_ausentes": aus1, "validacao_ausentes": ausv, "candidatos_Tb": candidatos(e1, val, entrada),
-           "CV1a": cv1a(e1, params, entrada), "CV3_fronteira_U_block_max": fronteira_observada(e1 + val, "U_block_max", lim["U_max"], BFT)}
+           "CV1a": cv1a(e1 + val, params, entrada), "CV3_fronteira_U_block_max": fronteira_observada(e1 + val, "U_block_max", lim["U_max"], BFT)}
     if raiz_cv2 and Path(raiz_cv2).exists():
         cv2, auscv = analisar.dataset(raiz_cv2, "cv2", params, corte)
         rel["cv2_ausentes"] = auscv
