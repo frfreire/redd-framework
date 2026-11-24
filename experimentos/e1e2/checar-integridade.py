@@ -73,7 +73,7 @@ def comparar(raiz_a, raiz_b):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("bateria", choices=["piloto", "e1", "e2", "validacao", "sensibilidade", "cv2", "reforco"])
+    ap.add_argument("bateria", choices=["piloto", "e1", "e2", "validacao", "sensibilidade", "cv2", "reforco", "fabric_cmp"])
     ap.add_argument("--raiz", required=True)
     ap.add_argument("--comparar", default=None)
     a = ap.parse_args(argv)
