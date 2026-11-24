@@ -250,3 +250,4 @@ validate-metrics.sh
 .claude-flow/sessions/
 .mcp.json
 piloto-saidas/
+resultados-e1e2/
