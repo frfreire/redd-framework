@@ -23,9 +23,32 @@ Pré-registro original `PREREGISTRO.md` (SHA-256 `ebc141cb5adceb67fff85e5be3a00d
 - Cortes de transiente das variantes e do reforço: os da emenda 2, **não** recalibrados (o reforço calcula o Welch com r = 500 e reporta o corte, sem alterá-lo retroativamente).
 - Sementes de baterias diferentes não são compartilhadas (variante e base não são pareadas).
 
-## 3. Defeitos meus achados e corrigidos durante a execução
+## 4. Resultados mecânicos (sem veredito; detalhes nos pareceres)
+
+- **Baterias concluídas, integridade OK:** `sensibilidade` 26/26 (r = 29), `cv2` 42/42 (r = 10), `reforco` 96/96 (r = 500). Fabric: 12 execuções (r = 3), 0 erros HTTP.
+- **Metamodelos candidatos de Tb:** nenhum dos quatro (`loglog`, `translog`, `por_demanda`, `poli2_por_demanda`) atingiu MAPE ≤ 0,10 na validação (melhor: HotStuff `poli2`, ver `ANALISE-CV.md`). O n_max(λ) segue **sem estimativa validada**; só a fronteira **observada** é reportada.
+- **CV2 (L_tx p95, observado), 10·λ_B:** PBFT e Tendermint ≤ 10 s até n = 400 (n = 800: 49,7 e 31,5 s); HotStuff ≤ 2 s até n = 128 e ≤ 10 s até n = 256. A 100·λ_B toda célula com n ≥ 64 passa de 17 s (saturada; subestimado por censura).
+- **Sensibilidades:** o ROTATING do HotStuff **elimina** o deadlock sob equivocação (29/0 medidos/travados contra 25/4 e 21/8 do STABLE) ao custo de ConfRate (40,9 e 32,1 tx/s contra 46,0). AGGREGATED reduz Tb e aumenta Cb. Blocos de 4698/7031 B elevam Tb de ~0,07 para 1,1–3,7 s em n = 64.
+- **Reforço (r = 500):** o Welch por célula é confiável nas 48 células do Casper (fim do transiente máximo 462 s; a emenda 2 usou 600 s provisório) e do Parlia (15,4 s). O r necessário (precisão 5%) é ≤ 18 para Tb e ≤ 15 para ConfRate nos dois, mas **Cb do Parlia chega a 673 numa célula** (mediana 107): r = 500 não cobre essa métrica nessa célula.
+- **Fabric (r = 3, 120 s, t0 = 30 s), L_tx p95 (s) por réplica:** Poisson ×1 2.07/2.07/2.00; Poisson ×10 0.35/0.36/0.36; MMPP-2 ×1 2.09/2.08/2.10; MMPP-2 ×10 5.97/11.34/10.13. O ~2 s a 1·λ_B é o tempo máximo de lote do orderer (o `T` que o simulador não modela).
+
+## 5. Defeitos meus achados e corrigidos durante a execução
 
 - **Fabric:** a primeira rodada reutilizava o mesmo id de projeto entre regimes com a mesma semente; o gateway rejeitou como duplicado (mmpp2 saiu com 0 transações aceitas). Id agora leva um token único por execução, com teste; a rodada defeituosa está arquivada em `resultados-e1e2/fabric-v0-ids-duplicados/`.
 - **ConfRate das variantes tx_B:** o código de análise dividia por 512 B fixo; agora divide pelo `s_tx` da célula.
 
 ### Arquivos
+
+| Arquivo | SHA-256 |
+|---|---|
+| `experimentos/e1e2/grade.py` | `5c6358553225c91c6918915b271d2e2c73a4537eb179b39ed6b6a077024ecc84` |
+| `experimentos/e1e2/analisar.py` | `60b7fa73d7d05dbea3ca16fd2634b5be0430b29c03e0abe8d8ddf43ee9c1a778` |
+| `experimentos/e1e2/analisar_cv.py` | `00df9db98e36c503e501f1c1a012b639b90b6ca39cbd05c8c6d422ac90a419b5` |
+| `experimentos/e1e2/parecer_sens.py` | `0767099403cabb859e713aceb52e104ac19722d2f566ac34f2a17f089d34e826` |
+| `experimentos/e1e2/test_emenda4.py` | `8fe58554ecd6e5091ca88a71ec23f7b7719da03a8effc0af6a8ad0ef6a4d943f` |
+| `experimentos/e1e2/parametros-sensibilidade-emenda4.yaml` | `24d9d2fba020f6fccbbcc84d1c7a8ff25ea79b9dad5dfb75f8c0ccd0dc07c78d` |
+| `experimentos/e1e2/parametros-reforco-emenda4.yaml` | `909eaeb7c50dc1f64fdfb59c56837bb6b9004d45ec9dd03fc7725ac9442f7486` |
+| `experimentos/fabric/carga_fabric.py` | `98a117464fa49c08ce19c665ec9ce7cd29fd7a91f24577628fec77f6c2faadf5` |
+| `experimentos/fabric/rodar_fabric.py` | `718c761f6dae90a203a76d1eea0e5d07fca966fe637a98bcf3e9a72400bdb7ad` |
+| `src/main/java/jabs/example/MVPComparison.java` | `c49b4bf25798ee44b80aa15e0c8fd36a05dad4472049d8970dd420aa93ca332b` |
+| `src/main/java/jabs/metrics/SimulationMetrics.java` | `14b4196974bb98f4064b526bb6de416d0d7e5abd6e8f8bffdfc0812376f70d0d` |
