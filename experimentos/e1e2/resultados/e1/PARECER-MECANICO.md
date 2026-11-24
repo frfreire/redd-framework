@@ -11,7 +11,7 @@ Pré-registro `PREREGISTRO.md` (SHA-256 `ebc141cb…`), emendas 1 e 2. Cortes de
 
 ## 2. ANOVA fatorial (Box-Cox, F de HC3, Holm; até 2ª ordem)
 
-ω² = tamanho do efeito (parcial). `p_Holm` ajustado entre todos os termos da métrica. **Efeito grande não é conclusão**: é decomposição de variância.
+ω² = tamanho do efeito sobre a variância total (não é o ω² parcial). `p_Holm` ajustado entre todos os termos da métrica. **Efeito grande não é conclusão**: é decomposição de variância.
 
 **Tb** (λ de Box-Cox = -0.253)
 
@@ -143,4 +143,4 @@ Pré-registro `PREREGISTRO.md` (SHA-256 `ebc141cb…`), emendas 1 e 2. Cortes de
 - Tx de bloco abandonado não volta à fila; a fila é global; sem tráfego de difusão de transações; sem fechamento por tempo T. `sat_t` não é portável entre protocolos e cargas.
 - `-XX:hashCode=3` (decisão do humano): igualdade com `=2` verificada COM demanda; `BlockHashCode` não é reproduzível entre configurações.
 - **6 células (n=128, enlace institucional; PBFT d1, Tendermint d1 e d10) foram reexecutadas** com limite de 6 h porque o limite inicial (3600 s) era subdimensionado; mesma configuração e mesmo instrumento.
-- **Pontos de validação fora da faixa (n = 256, 400, 800) ainda não foram executados:** o metamodelo log-log, a cobertura do IP 95% e o n_max(λ) **não foram calculados** (NAO_MEDIDO).
+- **Validação fora da faixa (n = 256, 400, 800), emenda 3:** executada (18 células, r = 10; PBFT, Tendermint e HotStuff). O metamodelo log-log de Tb **não passou**: MAPE 0,64–0,83 contra 0,10 e cobertura do IP 95% de 0,00–0,33 (`ANALISE-COMPLETA.md`). Logo o **n_max(λ) é extrapolação NÃO validada** e não é reportado como estimativa.

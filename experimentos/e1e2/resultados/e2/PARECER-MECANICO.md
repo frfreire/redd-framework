@@ -19,10 +19,10 @@ Pré-registro: `experimentos/e1e2/PREREGISTRO.md` (SHA-256 `ebc141cb…`).
 | tendermint | 0.3 | 5 (0.3125) | mmpp2 | 29/0 | 0.070 ± 0.001 | 0.0061 ± 0.0009 | 0.30 ± 0.07 | 22.58 | 28.5% |
 | hotstuff | 0 | 0 (0.0) | poisson | 29/0 | 0.125 ± 0.000 | 0.0040 ± 0.0000 | 0.21 ± 0.00 | 46.07 | 0.1% |
 | hotstuff | 0 | 0 (0.0) | mmpp2 | 29/0 | 0.125 ± 0.001 | 0.0040 ± 0.0000 | 0.23 ± 0.01 | 45.30 | 0.2% |
-| hotstuff | 0.1 | 2 (0.125) | poisson | **NAO_MEDIDO** (célula não concluiu; ver NAO_MEDIDAS-MOTIVO.md) | | | | | |
-| hotstuff | 0.1 | 2 (0.125) | mmpp2 | **NAO_MEDIDO** (célula não concluiu; ver NAO_MEDIDAS-MOTIVO.md) | | | | | |
-| hotstuff | 0.3 | 5 (0.3125) | poisson | **NAO_MEDIDO** (célula não concluiu; ver NAO_MEDIDAS-MOTIVO.md) | | | | | |
-| hotstuff | 0.3 | 5 (0.3125) | mmpp2 | **NAO_MEDIDO** (célula não concluiu; ver NAO_MEDIDAS-MOTIVO.md) | | | | | |
+| hotstuff | 0.1 | 2 (0.125) | poisson | 25/4 | 0.125 ± 0.000 | 0.0040 ± 0.0000 | 0.21 ± 0.00 | 46.03 | 0.1% |
+| hotstuff | 0.1 | 2 (0.125) | mmpp2 | 25/4 | 0.125 ± 0.001 | 0.0040 ± 0.0000 | 0.23 ± 0.01 | 44.64 | 0.1% |
+| hotstuff | 0.3 | 5 (0.3125) | poisson | 21/8 | 0.125 ± 0.000 | 0.0040 ± 0.0000 | 0.21 ± 0.00 | 46.06 | 0.1% |
+| hotstuff | 0.3 | 5 (0.3125) | mmpp2 | 21/8 | 0.125 ± 0.001 | 0.0040 ± 0.0000 | 0.23 ± 0.01 | 45.48 | 0.2% |
 | posa_parlia | 0 | 0 (0.0) | poisson | 29/0 | 0.404 ± 0.011 | 0.1093 ± 0.0229 | 482.70 ± 1.50 | 9.06 | 0.0% |
 | posa_parlia | 0 | 0 (0.0) | mmpp2 | 29/0 | 0.404 ± 0.011 | 0.1093 ± 0.0229 | 478.33 ± 25.11 | 9.06 | 0.0% |
 | posa_parlia | 0.1 | 1 (0.2) | poisson | 29/0 | 0.405 ± 0.011 | 0.1101 ± 0.0231 | 482.70 ± 1.50 | 9.06 | 0.0% |
@@ -38,9 +38,9 @@ Pré-registro: `experimentos/e1e2/PREREGISTRO.md` (SHA-256 `ebc141cb…`).
 
 ## Declarações
 
-- **HotStuff com φ > 0 não foi medido** (4 células): trial sem blocos sob equivocação aborta o instrumento (a regra '0 blocos é resultado' vale só ao PBFT). Estender exige emenda do pré-registro.
+- **EMENDA 3 (`PREREGISTRO-emenda-3.md`):** a regra '0 blocos sob ataque é resultado (deadlock)' passou a valer também ao **HotStuff** (líder STABLE, sem rotação na troca de visão: líder bizantino trava a altura 1). As 4 células `hotstuff` com φ>0 foram medidas depois da emenda; a coluna trials mostra medidos/travados.
 - **EMENDA 1 (24/11/2026, `PREREGISTRO-emenda-1.md`):** as 4 células `pbft` com φ>0 foram **refeitas** com o instrumento corrigido (o COMMIT equivocado drenava a fila de demanda: 39% de blocos vazios e ConfRate 14,9 tx/s no resultado antigo, **arquivado e descartado**). Depois da correção o PBFT sob equivocação de não-líderes fica ~igual ao baseline em ConfRate; o efeito grande restante é o travamento por líder bizantino (≈ f/n).
-- **PBFT:** a coluna trials mostra medidos/travados (deadlock do primário bizantino sem troca de visão) — é resultado, não falha.
+- **PBFT e HotStuff:** a coluna trials mostra medidos/travados (deadlock do líder bizantino sem rotação de líder) — é resultado, não falha.
 - **Casper e Parlia:** a equivocação quase não tem efeito mensurável (o algoritmo neutraliza o voto duplo por contagem de votante); Parlia φ=0,30 = f=2 de 5 validadores (φ efetivo 0,4, além da faixa BFT).
 - **Tt sob ataque é censurado à direita** (tx de bloco abandonado não volta à fila): a coluna 'tx tiradas e não confirmadas' mede a ordem do viés.
 - Médias ± desvio padrão **entre as réplicas** (r = 29); sem teste de hipótese neste parecer (a ANOVA/ART/Games-Howell entram na análise, não neste resumo).
