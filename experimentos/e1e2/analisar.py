@@ -50,7 +50,7 @@ def ler_blocos(caminho):
 
 def _trials(d):
     return sorted(p for p in Path(d).glob("*-t[0-9]*.csv")
-                  if not any(s in p.name for s in ("-corrida", "-nos", "-demanda", "-deadlock", "-autoentrega", "-cb")))
+                  if not any(s in p.name for s in ("-corrida", "-nos", "-demanda", "-deadlock", "-autoentrega", "-cb", "-tt")))
 
 
 def welch_celula(dir_celula, duracao_s):
@@ -124,7 +124,7 @@ def piloto(raiz, params):
 
 
 FATORES = ["protocolo", "n", "mult", "regime", "W"]
-FATORES_DA_BATERIA = {"e1": FATORES, "validacao": ["protocolo", "n", "mult"], "e2": ["protocolo", "phi", "regime"]}  # so os que variam
+FATORES_DA_BATERIA = {"reforco": FATORES, "cv2": ["protocolo", "n", "mult"], "e1": FATORES, "validacao": ["protocolo", "n", "mult"], "e2": ["protocolo", "phi", "regime"]}  # so os que variam
 
 
 def dataset(raiz, bateria, params, corte=None, excluidas=None):
@@ -156,16 +156,23 @@ def dataset(raiz, bateria, params, corte=None, excluidas=None):
             dem = list(csv.DictReader([x for x in pdem.read_text(encoding="utf-8").splitlines() if x and not x.startswith("#")]))[0]
             conf = float(dem["ConfRate_tx_per_s"])
             if cel["protocolo"] in ("pbft", "hotstuff", "tendermint"):
-                conf = float(tam[pos].sum() / 512.0 / max(tf[-1] - t0, 1e-9))
+                conf = float(tam[pos].sum() / float(cel.get("tx_B") or 512.0) / max(tf[-1] - t0, 1e-9))  # s_tx da celula (variante tx_B)
             cor = d / (pref + "-corrida.csv")
-            u = None
+            u = ub = None
             if cor.exists():
                 rr = list(csv.DictReader([x for x in cor.read_text(encoding="utf-8").splitlines() if x and not x.startswith("#")]))
                 u = float(rr[0]["U_run_max"]) if rr else None
-            linhas.append({"celula": cel["id"], "protocolo": cel["protocolo"], "n": cel["n"], "mult": cel["mult"],
+                ub = float(rr[0]["U_block_max"]) if rr and "U_block_max" in rr[0] and float(rr[0]["U_block_max"]) >= 0 else None
+            ltx = None  # CV2: L_tx p95 exato (so em corridas novas, com -tt.csv; "NA" = nenhuma tx com chegada registrada)
+            tt = d / (pref + "-tt.csv")
+            if tt.exists():
+                tr = list(csv.DictReader(tt.read_text(encoding="utf-8").splitlines(), delimiter=";"))
+                ltx = float(tr[0]["Tt_p95_s"]) if tr and tr[0]["Tt_p95_s"] != "NA" else None
+            linhas.append({"celula": cel["id"], "Ltx_p95": ltx, "protocolo": cel["protocolo"], "n": cel["n"], "mult": cel["mult"],
                            "regime": cel["regime"], "W": cel["W"], "phi": cel["phi"], "rep": pref,
                            "Tb": float(lat[pos].mean()), "Cb": float(cb[pos].mean()), "ConfRate": conf,
-                           "ThetaStatus": dem["ThetaStatus"], "U_run_max": u})
+                           "ThetaStatus": dem["ThetaStatus"], "U_run_max": u, "U_block_max": ub,
+                           "Theta": float(dem["Theta_tx_per_s"]) if dem["ThetaStatus"] == "SATURATED" and float(dem["Theta_tx_per_s"]) > 0 else None})
     return linhas, ausentes
 
 
@@ -200,7 +207,7 @@ def main(argv=None):
     p.add_argument("--saida", required=True)
     r = sub.add_parser("resultados")
     r.add_argument("--raiz", required=True)
-    r.add_argument("--bateria", required=True, choices=["e1", "e2", "validacao"])
+    r.add_argument("--bateria", required=True, choices=["e1", "e2", "validacao", "sensibilidade", "cv2", "reforco"])
     r.add_argument("--params", required=True)
     r.add_argument("--saida", required=True)
     r.add_argument("--corte", default=None, help="YAML com corte_transiente_analise_s por protocolo (parametros-analise-emenda2.yaml)")

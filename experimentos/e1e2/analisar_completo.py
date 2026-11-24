@@ -187,7 +187,7 @@ def renderizar(rel):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--bateria", required=True, choices=["e1", "e2", "validacao"])
+    ap.add_argument("--bateria", required=True, choices=["e1", "e2", "validacao", "sensibilidade", "cv2", "reforco"])
     ap.add_argument("--raiz", required=True)
     ap.add_argument("--raiz-val", default=None, help="so com --bateria e1: raiz da bateria de validacao (n=256,400,800)")
     ap.add_argument("--corte", required=True)
