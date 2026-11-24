@@ -38,7 +38,7 @@ class Grade(unittest.TestCase):
         self.assertEqual({c["protocolo"] for c in grade.celulas("e2", ENTRADA) if c["phi"] > 0}, set(grade.PROTOCOLO_MVP))
 
     def test_sementes_disjuntas(self):
-        bases = sorted(grade.SEMENTE_BASE.values())
+        bases = sorted(v for k, v in grade.SEMENTE_BASE.items() if k != "e1t")  # e1t = e1 de proposito (pareado, emenda 6)
         for a, b in zip(bases, bases[1:]):
             self.assertGreaterEqual(b - a, 1_000_000)
         self.assertGreater(min(bases), 1_000_000)
