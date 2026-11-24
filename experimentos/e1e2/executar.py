@@ -86,7 +86,7 @@ def rodar_celula(cel, argv, dir_celula, timeout_s, raiz, runner=rodar_com_arvore
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("bateria", choices=["piloto", "e1", "e2"])
+    ap.add_argument("bateria", choices=["piloto", "e1", "e2", "validacao"])
     ap.add_argument("--params", required=True)
     ap.add_argument("--raiz", required=True)
     ap.add_argument("--timeout-s", type=float, required=True)  # 4x o custo medido no piloto de custo (sem padrao)
