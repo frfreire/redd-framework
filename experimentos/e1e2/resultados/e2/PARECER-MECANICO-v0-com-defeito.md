@@ -1,0 +1,45 @@
+# PARECER MECÂNICO — E2 (ataque EQUIVOCATION, n=16, demanda ×10 λ_B, W institucional)
+
+Rotulado **mecânico**: tabelas e contagens; **nenhum veredito científico**. `NAO_MEDIDO` = célula não executada ou métrica `-1` (nunca zero).
+Pré-registro: `experimentos/e1e2/PREREGISTRO.md` (SHA-256 `ebc141cb…`).
+
+| protocolo | φ | f (φ efetivo) | regime | trials medidos/travados | Tb (s) | Cb (MB) | Tt (s) | ConfRate (tx/s) | tx tiradas e não confirmadas |
+|---|---|---|---|---|---|---|---|---|---|
+| pbft | 0 | 0 (0.0) | poisson | 29/0 | 0.060 ± 0.000 | 0.0039 ± 0.0000 | 0.09 ± 0.00 | 46.09 | 0.0% |
+| pbft | 0 | 0 (0.0) | mmpp2 | 29/0 | 0.060 ± 0.000 | 0.0039 ± 0.0003 | 0.10 ± 0.00 | 45.34 | 0.1% |
+| pbft | 0.1 | 2 (0.125) | poisson | 25/4 | 0.062 ± 0.000 | 0.0029 ± 0.0000 | 0.07 ± 0.00 | 14.85 | 67.8% |
+| pbft | 0.1 | 2 (0.125) | mmpp2 | 25/4 | 0.062 ± 0.000 | 0.0029 ± 0.0001 | 0.07 ± 0.00 | 14.09 | 68.5% |
+| pbft | 0.3 | 5 (0.3125) | poisson | 21/8 | 0.082 ± 0.002 | 0.0030 ± 0.0001 | 0.10 ± 0.00 | 14.91 | 67.7% |
+| pbft | 0.3 | 5 (0.3125) | mmpp2 | 21/8 | 0.082 ± 0.002 | 0.0030 ± 0.0002 | 0.10 ± 0.00 | 14.56 | 68.1% |
+| tendermint | 0 | 0 (0.0) | poisson | 29/0 | 0.059 ± 0.000 | 0.0039 ± 0.0000 | 0.09 ± 0.00 | 46.09 | 0.0% |
+| tendermint | 0 | 0 (0.0) | mmpp2 | 29/0 | 0.059 ± 0.000 | 0.0039 ± 0.0003 | 0.10 ± 0.00 | 45.42 | 0.1% |
+| tendermint | 0.1 | 2 (0.125) | poisson | 29/0 | 0.062 ± 0.000 | 0.0047 ± 0.0001 | 0.16 ± 0.01 | 42.10 | 8.7% |
+| tendermint | 0.1 | 2 (0.125) | mmpp2 | 29/0 | 0.062 ± 0.001 | 0.0047 ± 0.0005 | 0.19 ± 0.04 | 41.22 | 9.6% |
+| tendermint | 0.3 | 5 (0.3125) | poisson | 29/0 | 0.070 ± 0.001 | 0.0063 ± 0.0003 | 0.22 ± 0.01 | 23.25 | 27.0% |
+| tendermint | 0.3 | 5 (0.3125) | mmpp2 | 29/0 | 0.070 ± 0.001 | 0.0061 ± 0.0009 | 0.30 ± 0.07 | 22.58 | 28.5% |
+| hotstuff | 0 | 0 (0.0) | poisson | 29/0 | 0.125 ± 0.000 | 0.0040 ± 0.0000 | 0.21 ± 0.00 | 46.07 | 0.1% |
+| hotstuff | 0 | 0 (0.0) | mmpp2 | 29/0 | 0.125 ± 0.001 | 0.0040 ± 0.0000 | 0.23 ± 0.01 | 45.30 | 0.2% |
+| hotstuff | 0.1 | 2 (0.125) | poisson | **NAO_MEDIDO** (célula não concluiu; ver NAO_MEDIDAS-MOTIVO.md) | | | | | |
+| hotstuff | 0.1 | 2 (0.125) | mmpp2 | **NAO_MEDIDO** (célula não concluiu; ver NAO_MEDIDAS-MOTIVO.md) | | | | | |
+| hotstuff | 0.3 | 5 (0.3125) | poisson | **NAO_MEDIDO** (célula não concluiu; ver NAO_MEDIDAS-MOTIVO.md) | | | | | |
+| hotstuff | 0.3 | 5 (0.3125) | mmpp2 | **NAO_MEDIDO** (célula não concluiu; ver NAO_MEDIDAS-MOTIVO.md) | | | | | |
+| posa_parlia | 0 | 0 (0.0) | poisson | 29/0 | 0.404 ± 0.011 | 0.1093 ± 0.0229 | 482.70 ± 1.50 | 9.06 | 0.0% |
+| posa_parlia | 0 | 0 (0.0) | mmpp2 | 29/0 | 0.404 ± 0.011 | 0.1093 ± 0.0229 | 478.33 ± 25.11 | 9.06 | 0.0% |
+| posa_parlia | 0.1 | 1 (0.2) | poisson | 29/0 | 0.405 ± 0.011 | 0.1101 ± 0.0231 | 482.70 ± 1.50 | 9.06 | 0.0% |
+| posa_parlia | 0.1 | 1 (0.2) | mmpp2 | 29/0 | 0.405 ± 0.011 | 0.1101 ± 0.0231 | 478.33 ± 25.11 | 9.06 | 0.0% |
+| posa_parlia | 0.3 | 2 (0.4) | poisson | 29/0 | 0.404 ± 0.010 | 0.1092 ± 0.0239 | 482.70 ± 1.50 | 9.06 | 0.0% |
+| posa_parlia | 0.3 | 2 (0.4) | mmpp2 | 29/0 | 0.404 ± 0.010 | 0.1092 ± 0.0239 | 478.33 ± 25.10 | 9.06 | 0.0% |
+| pos_casper | 0 | 0 (0.0) | poisson | 29/0 | 318.261 ± 23.732 | 0.1964 ± 0.0375 | 1452.74 ± 65.42 | 6.66 | 11.4% |
+| pos_casper | 0 | 0 (0.0) | mmpp2 | 29/0 | 318.261 ± 23.732 | 0.1964 ± 0.0375 | 1447.73 ± 63.37 | 6.66 | 11.4% |
+| pos_casper | 0.1 | 2 (0.125) | poisson | 29/0 | 323.926 ± 26.431 | 0.2003 ± 0.0421 | 1463.86 ± 73.77 | 6.70 | 11.6% |
+| pos_casper | 0.1 | 2 (0.125) | mmpp2 | 29/0 | 323.926 ± 26.431 | 0.2002 ± 0.0421 | 1459.57 ± 77.19 | 6.70 | 11.6% |
+| pos_casper | 0.3 | 5 (0.3125) | poisson | 29/0 | 320.477 ± 24.456 | 0.1982 ± 0.0425 | 1480.02 ± 72.05 | 6.79 | 11.6% |
+| pos_casper | 0.3 | 5 (0.3125) | mmpp2 | 29/0 | 320.477 ± 24.456 | 0.1982 ± 0.0425 | 1475.60 ± 72.35 | 6.79 | 11.6% |
+
+## Declarações
+
+- **HotStuff com φ > 0 não foi medido** (4 células): trial sem blocos sob equivocação aborta o instrumento (a regra '0 blocos é resultado' vale só ao PBFT). Estender exige emenda do pré-registro.
+- **PBFT:** a coluna trials mostra medidos/travados (deadlock do primário bizantino sem troca de visão) — é resultado, não falha.
+- **Casper e Parlia:** a equivocação quase não tem efeito mensurável (o algoritmo neutraliza o voto duplo por contagem de votante); Parlia φ=0,30 = f=2 de 5 validadores (φ efetivo 0,4, além da faixa BFT).
+- **Tt sob ataque é censurado à direita** (tx de bloco abandonado não volta à fila): a coluna 'tx tiradas e não confirmadas' mede a ordem do viés.
+- Médias ± desvio padrão **entre as réplicas** (r = 29); sem teste de hipótese neste parecer (a ANOVA/ART/Games-Howell entram na análise, não neste resumo).

@@ -1,0 +1,4 @@
+{"id": "e2-pbft-n16-phi0.1-poisson", "tentativa": 1, "estado": "OK", "rc": 0, "segundos": 211.1}
+{"id": "e2-pbft-n16-phi0.1-mmpp2", "tentativa": 1, "estado": "OK", "rc": 0, "segundos": 236.8}
+{"id": "e2-pbft-n16-phi0.3-poisson", "tentativa": 1, "estado": "OK", "rc": 0, "segundos": 113.0}
+{"id": "e2-pbft-n16-phi0.3-mmpp2", "tentativa": 1, "estado": "OK", "rc": 0, "segundos": 111.5}
