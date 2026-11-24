@@ -54,7 +54,9 @@ def main(argv=None):
                 c["protocolo"], c["phi"], c["f"], c["phi_efetivo"], c["regime"]))
             continue
         r = linha_resultado(d, c["protocolo"])
-        dem = [ler(p)[0] for p in sorted(d.glob("*-demanda.csv"))]
+        travados_pref = {f.name[:-len("-travado.flag")] for f in d.glob("*-travado.flag")}
+        # trial travado (deadlock) fica FORA das medias de ConfRate e de tx nao confirmadas, como ja esta fora de Tb, Cb e Tt
+        dem = [ler(p)[0] for p in sorted(d.glob("*-demanda.csv")) if p.name[:-len("-demanda.csv")] not in travados_pref]
         conf = [float(x["ConfRate_tx_per_s"]) for x in dem if float(x["ConfRate_tx_per_s"]) >= 0]
         tomadas = sum(float(x["Taken"]) for x in dem)
         nao_conf = sum(float(x["TakenNotConfirmed"]) for x in dem)
