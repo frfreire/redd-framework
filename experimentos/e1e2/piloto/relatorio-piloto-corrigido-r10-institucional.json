@@ -1,0 +1,360 @@
+{
+ "precisao_relativa": 0.05,
+ "alerta_r": 30,
+ "celulas": {
+  "hotstuff|128|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 7,
+    "tempo_s": 5.9626,
+    "plato_latencia_s": 0.735845,
+    "janela": 10,
+    "blocos_por_replicacao": 184
+   },
+   "r_por_metrica": {
+    "latencia_s": 1,
+    "cb_mb": 1,
+    "conf_rate": 1
+   },
+   "r": 1
+  },
+  "hotstuff|16|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 3,
+    "tempo_s": 0.7461,
+    "plato_latencia_s": 0.164639,
+    "janela": 10,
+    "blocos_por_replicacao": 726
+   },
+   "r_por_metrica": {
+    "latencia_s": 1,
+    "cb_mb": 1,
+    "conf_rate": 1
+   },
+   "r": 1
+  },
+  "hotstuff|4|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 0,
+    "tempo_s": 0.1421,
+    "plato_latencia_s": 0.126409,
+    "janela": 10,
+    "blocos_por_replicacao": 903
+   },
+   "r_por_metrica": {
+    "latencia_s": 1,
+    "cb_mb": 1,
+    "conf_rate": 1
+   },
+   "r": 1
+  },
+  "hotstuff|64|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 6,
+    "tempo_s": 2.7049,
+    "plato_latencia_s": 0.375007,
+    "janela": 10,
+    "blocos_por_replicacao": 353
+   },
+   "r_por_metrica": {
+    "latencia_s": 1,
+    "cb_mb": 1,
+    "conf_rate": 1
+   },
+   "r": 1
+  },
+  "pbft|128|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 20,
+    "tempo_s": 10.1498,
+    "plato_latencia_s": 0.414106,
+    "janela": 10,
+    "blocos_por_replicacao": 277
+   },
+   "r_por_metrica": {
+    "latencia_s": 1,
+    "cb_mb": 1,
+    "conf_rate": 1
+   },
+   "r": 1
+  },
+  "pbft|16|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 3,
+    "tempo_s": 0.2899,
+    "plato_latencia_s": 0.076065,
+    "janela": 10,
+    "blocos_por_replicacao": 1917
+   },
+   "r_por_metrica": {
+    "latencia_s": 1,
+    "cb_mb": 1,
+    "conf_rate": 1
+   },
+   "r": 1
+  },
+  "pbft|4|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 0,
+    "tempo_s": 0.0606,
+    "plato_latencia_s": 0.063224,
+    "janela": 10,
+    "blocos_por_replicacao": 2276
+   },
+   "r_por_metrica": {
+    "latencia_s": 1,
+    "cb_mb": 1,
+    "conf_rate": 1
+   },
+   "r": 1
+  },
+  "pbft|64|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 11,
+    "tempo_s": 2.6354,
+    "plato_latencia_s": 0.239405,
+    "janela": 10,
+    "blocos_por_replicacao": 533
+   },
+   "r_por_metrica": {
+    "latencia_s": 1,
+    "cb_mb": 1,
+    "conf_rate": 1
+   },
+   "r": 1
+  },
+  "pos_casper|128|institucional": {
+   "welch": {
+    "estado": "NAO_CONFIAVEL",
+    "motivo": "o corte (2690.3 s) passa de metade da corrida (3000 s): sem platô estavel",
+    "tempo_s": 2690.2606,
+    "blocos_por_replicacao": 168
+   },
+   "r_por_metrica": {
+    "latencia_s": 6,
+    "cb_mb": 50,
+    "conf_rate": 7
+   },
+   "r": 50
+  },
+  "pos_casper|16|institucional": {
+   "welch": {
+    "estado": "NAO_CONFIAVEL",
+    "motivo": "o corte (2607.6 s) passa de metade da corrida (3000 s): sem platô estavel",
+    "tempo_s": 2607.5684,
+    "blocos_por_replicacao": 168
+   },
+   "r_por_metrica": {
+    "latencia_s": 11,
+    "cb_mb": 48,
+    "conf_rate": 16
+   },
+   "r": 48
+  },
+  "pos_casper|4|institucional": {
+   "welch": {
+    "estado": "NAO_CONFIAVEL",
+    "motivo": "o corte (1893.1 s) passa de metade da corrida (3000 s): sem platô estavel",
+    "tempo_s": 1893.1496,
+    "blocos_por_replicacao": 154
+   },
+   "r_por_metrica": {
+    "latencia_s": 21,
+    "cb_mb": 87,
+    "conf_rate": 22
+   },
+   "r": 87
+  },
+  "pos_casper|64|institucional": {
+   "welch": {
+    "estado": "NAO_CONFIAVEL",
+    "motivo": "o corte (2384.2 s) passa de metade da corrida (3000 s): sem platô estavel",
+    "tempo_s": 2384.2453,
+    "blocos_por_replicacao": 154
+   },
+   "r_por_metrica": {
+    "latencia_s": 13,
+    "cb_mb": 91,
+    "conf_rate": 18
+   },
+   "r": 91
+  },
+  "posa_parlia|128|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 0,
+    "tempo_s": 0.4429,
+    "plato_latencia_s": 0.430566,
+    "janela": 3,
+    "blocos_por_replicacao": 16
+   },
+   "r_por_metrica": {
+    "latencia_s": 2,
+    "cb_mb": 67,
+    "conf_rate": 1
+   },
+   "r": 67
+  },
+  "posa_parlia|16|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 1,
+    "tempo_s": 15.4038,
+    "plato_latencia_s": 0.409775,
+    "janela": 10,
+    "blocos_por_replicacao": 109
+   },
+   "r_por_metrica": {
+    "latencia_s": 2,
+    "cb_mb": 58,
+    "conf_rate": 1
+   },
+   "r": 58
+  },
+  "posa_parlia|4|institucional": {
+   "welch": {
+    "estado": "NAO_CONFIAVEL",
+    "motivo": "o corte (873.3 s) passa de metade da corrida (1200 s): sem platô estavel",
+    "tempo_s": 873.2952,
+    "blocos_por_replicacao": 400
+   },
+   "r_por_metrica": {
+    "latencia_s": 28,
+    "cb_mb": 465,
+    "conf_rate": 1
+   },
+   "r": 465
+  },
+  "posa_parlia|64|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 0,
+    "tempo_s": 0.4062,
+    "plato_latencia_s": 0.425434,
+    "janela": 6,
+    "blocos_por_replicacao": 31
+   },
+   "r_por_metrica": {
+    "latencia_s": 1,
+    "cb_mb": 41,
+    "conf_rate": 1
+   },
+   "r": 41
+  },
+  "tendermint|128|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 11,
+    "tempo_s": 4.793,
+    "plato_latencia_s": 0.419625,
+    "janela": 10,
+    "blocos_por_replicacao": 342
+   },
+   "r_por_metrica": {
+    "latencia_s": 1,
+    "cb_mb": 1,
+    "conf_rate": 1
+   },
+   "r": 1
+  },
+  "tendermint|16|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 2,
+    "tempo_s": 0.2068,
+    "plato_latencia_s": 0.07327,
+    "janela": 10,
+    "blocos_por_replicacao": 1984
+   },
+   "r_por_metrica": {
+    "latencia_s": 1,
+    "cb_mb": 1,
+    "conf_rate": 1
+   },
+   "r": 1
+  },
+  "tendermint|4|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 0,
+    "tempo_s": 0.0561,
+    "plato_latencia_s": 0.057289,
+    "janela": 10,
+    "blocos_por_replicacao": 2487
+   },
+   "r_por_metrica": {
+    "latencia_s": 1,
+    "cb_mb": 1,
+    "conf_rate": 1
+   },
+   "r": 1
+  },
+  "tendermint|64|institucional": {
+   "welch": {
+    "estado": "OK",
+    "indice": 12,
+    "tempo_s": 2.8651,
+    "plato_latencia_s": 0.239909,
+    "janela": 10,
+    "blocos_por_replicacao": 609
+   },
+   "r_por_metrica": {
+    "latencia_s": 1,
+    "cb_mb": 1,
+    "conf_rate": 1
+   },
+   "r": 1
+  }
+ },
+ "recomendacao_por_protocolo": {
+  "hotstuff": {
+   "fim_transiente_s": 5.9626,
+   "origem": "welch (maior corte confiavel entre n e enlace)",
+   "r": 1,
+   "alerta_r": false,
+   "celulas_sem_welch_confiavel": []
+  },
+  "pbft": {
+   "fim_transiente_s": 10.1498,
+   "origem": "welch (maior corte confiavel entre n e enlace)",
+   "r": 1,
+   "alerta_r": false,
+   "celulas_sem_welch_confiavel": []
+  },
+  "pos_casper": {
+   "fim_transiente_s": 435,
+   "origem": "PROVISORIO (Welch nao confiavel)",
+   "r": 91,
+   "alerta_r": true,
+   "celulas_sem_welch_confiavel": [
+    "pos_casper|128|institucional",
+    "pos_casper|16|institucional",
+    "pos_casper|4|institucional",
+    "pos_casper|64|institucional"
+   ]
+  },
+  "posa_parlia": {
+   "fim_transiente_s": 15.4038,
+   "origem": "welch (maior corte confiavel entre n e enlace)",
+   "r": 465,
+   "alerta_r": true,
+   "celulas_sem_welch_confiavel": [
+    "posa_parlia|4|institucional"
+   ]
+  },
+  "tendermint": {
+   "fim_transiente_s": 4.793,
+   "origem": "welch (maior corte confiavel entre n e enlace)",
+   "r": 1,
+   "alerta_r": false,
+   "celulas_sem_welch_confiavel": []
+  }
+ }
+}

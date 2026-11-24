@@ -1,0 +1,35 @@
+_origem: 'EMENDA 2 (24/11/2026): recalculo do piloto com as colunas corretas do CSV
+  por bloco (Time = instante absoluto; BlockFinalizationTime = latencia). Substitui
+  o corte de transiente e o r do PREREGISTRO original, que usaram a coluna errada.'
+corte_transiente_analise_s:
+  pbft: 48
+  tendermint: 32
+  hotstuff: 39
+  posa_parlia: 16
+  pos_casper: 600
+corte_origem:
+  pbft: Welch (maior corte entre n e os dois enlaces)
+  tendermint: Welch (idem)
+  hotstuff: Welch (idem)
+  posa_parlia: Welch nas celulas confiaveis (n>=16); n=4 sem platô confiavel
+  pos_casper: 'PROVISORIO: Welch nao confiavel (~10 blocos por replicacao, sem platô);
+    20% da duracao'
+r_necessario_piloto:
+  pbft: 6
+  tendermint: 15
+  hotstuff: 3
+  pos_casper: 91
+  posa_parlia: 465
+r_executado: 29
+alerta_r_maior_que_30:
+- pos_casper
+- posa_parlia
+janela_da_simulacao_no_registro_de_carga_e_demanda:
+  pbft: 5
+  tendermint: 4
+  hotstuff: 7
+  pos_casper: 435
+  posa_parlia: 240
+  nota: as simulacoes ja rodaram com estas janelas; ConfRate, Theta e U_run_max do
+    registro usam-nas (viés pelo transiente incluido); na analise, Tb, Cb e (PBFT/HotStuff/Tendermint)
+    ConfRate sao RECALCULADOS dos blocos com o corte acima
