@@ -126,7 +126,7 @@ def executar(url, taxa, regime, duracao, t0, seed, saida, workers, tempo_limite,
     f6 = lambda x: "NA" if x is None else "%.6f" % x  # noqa: E731
     Path(str(p) + "-tt.csv").write_text("Seed;t0_s;NTx;Tt_p50_s;Tt_p95_s;Tt_p99_s;Tt_max_s\n%d;%s;%d;%s;%s;%s;%s\n" % (
         seed, t0, len(lat), f6(quantil(lat, 50)), f6(quantil(lat, 95)), f6(quantil(lat, 99)), f6(quantil(lat, 100))), encoding="utf-8")
-    fim = max([r["t_resposta_s"] for r in res] or [duracao])
+    fim = max([r["t_resposta_s"] for r in res if r["ok"]] or [duracao])  # ultima resposta OK (timeout/erro lento nao estica a janela)
     conf = len(ok) / max(fim - t0, 1e-9)
     Path(str(p) + "-demanda.csv").write_text(
         "Seed,Protocol,WindowStart_s,WindowEnd_s,Generated,Taken,NConf,ConfRate_tx_per_s,Errors,MaxAtrasoDespacho_s\n%d,FABRIC,%s,%.6f,%d,%d,%d,%.6f,%d,%.6f\n" % (

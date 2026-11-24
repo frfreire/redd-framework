@@ -101,13 +101,17 @@ class AnaliseCV(unittest.TestCase):
         self.assertEqual(cv.fronteira_observada(ls, "Ltx_p95", [2], ["tendermint"])["tendermint|d10"], "NAO_MEDIDO")
 
     def test_cv1a_compara_theta_com_lambda_pico(self):
-        ls = [{"protocolo": "pbft", "n": 64, "W": "institucional", "mult": 100, "Theta": 300.0},
-              {"protocolo": "pbft", "n": 16, "W": "institucional", "mult": 100, "Theta": None}]
+        ls = [{"protocolo": "pbft", "n": 64, "W": "institucional", "mult": 100, "regime": "poisson", "Theta": 300.0},
+              {"protocolo": "pbft", "n": 64, "W": "institucional", "mult": 100, "regime": "mmpp2", "Theta": 9999.0},  # nao entra: so Poisson
+              {"protocolo": "pbft", "n": 16, "W": "institucional", "mult": 100, "regime": "poisson", "Theta": None}]
         r = cv.cv1a(ls, {"lambda_B_tps": 5.0}, self.ENTRADA)
         self.assertEqual(r["razao_pico_media"], 10.0)
         l64 = next(x for x in r["linhas"] if x["n"] == 64)
         self.assertEqual(l64["theta_ge_lambda_pico"], {"d1": True, "d10": False, "d100": False})  # pico = 10*mult*5: 50, 500, 5000
-        self.assertIsNone(next(x for x in r["linhas"] if x["n"] == 16)["theta_hat"])
+        self.assertEqual(l64["theta_hat"], 300.0)
+        l16 = next(x for x in r["linhas"] if x["n"] == 16)
+        self.assertIsNone(l16["theta_hat"])
+        self.assertIn("NAO_SATUROU", l16["theta_nota"])
 
 
 if __name__ == "__main__":

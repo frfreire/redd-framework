@@ -207,7 +207,7 @@ def main(argv=None):
     p.add_argument("--saida", required=True)
     r = sub.add_parser("resultados")
     r.add_argument("--raiz", required=True)
-    r.add_argument("--bateria", required=True, choices=["e1", "e2", "validacao", "sensibilidade", "cv2", "reforco"])
+    r.add_argument("--bateria", required=True, choices=["e1", "e2", "validacao", "cv2", "reforco"])
     r.add_argument("--params", required=True)
     r.add_argument("--saida", required=True)
     r.add_argument("--corte", default=None, help="YAML com corte_transiente_analise_s por protocolo (parametros-analise-emenda2.yaml)")
