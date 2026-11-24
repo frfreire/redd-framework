@@ -319,6 +319,7 @@ public class EnhancedBlockFinalizationLogger extends AbstractCSVLogger {
                         // If we registered the submission time, use it
                         double confirmationLatency = finalizationTimestamp - submissionTime;
                         metrics.recordTransactionConfirmation(confirmationLatency);
+                        metrics.recordRegisteredTxLatency(finalizationTimestamp, confirmationLatency);
                         confirmedCount++;
                         registeredCount++;
                     } else {

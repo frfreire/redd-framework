@@ -26,9 +26,13 @@ PROTOCOLO_MVP = {"pbft": "PBFT", "tendermint": "TENDERMINT", "hotstuff": "HOTSTU
 # protocolos que o MVPComparison ataca (isAttackCapable): os cinco do estudo (PBFT puro, Casper e Parlia desde o E2).
 ATAQUE_SUPORTADO = {"pbft", "tendermint", "hotstuff", "pos_casper", "posa_parlia"}
 # faixas de semente-base (runSeed = base + n*1000 + trial): disjuntas entre si e das validacoes anteriores (< 1_000_000)
-SEMENTE_BASE = {"piloto": 4_000_000, "e1": 5_000_000, "e2": 6_000_000, "validacao": 7_000_000}
+SEMENTE_BASE = {"piloto": 4_000_000, "e1": 5_000_000, "e2": 6_000_000, "validacao": 7_000_000, "sensibilidade": 8_000_000, "cv2": 9_000_000, "reforco": 10_000_000}
 VALIDACAO_PROTOCOLOS = ["pbft", "tendermint", "hotstuff"]   # emenda 3
-VALIDACAO_MULT = [10, 100]                                  # emenda 3 (Poisson, enlace institucional)
+SENS_N_HS, SENS_MULT = [16, 64, 128], [10, 100]            # emenda 4: HotStuff ROTATING e AGGREGATED
+SENS_VARIANTES_BFT = [("L10", {"L": 10}), ("L500", {"L": 500}), ("tx4698", {"tx_B": 4698}), ("tx7031", {"tx_B": 7031})]  # entrada: L e tx_B
+VALIDACAO_MULT = [10, 100]
+REFORCO_PROTOCOLOS = ["pos_casper", "posa_parlia"]                # emenda 4
+CV2_N, CV2_MULT = [4, 16, 64, 128, 256, 400, 800], [10, 100]   # emenda 4                                  # emenda 3 (Poisson, enlace institucional)
 NIVEIS_DEMANDA_PILOTO = 1  # o piloto roda 1 nivel de demanda (lambda_B) so para custo e transiente
 
 PARAMS_COMUNS = ["lambda_B_tps", "duracao_s", "janela_t0_s", "periodo_s", "sat_t", "replicacoes"]
@@ -80,6 +84,33 @@ def celulas(bateria, entrada=None):
         for proto, n, mult in itertools.product(VALIDACAO_PROTOCOLOS, b["pontos_de_validacao_n"], VALIDACAO_MULT):
             out.append({"id": _id("val", proto, "n%d" % n, "d%d" % mult, "poisson", "institucional"), "bateria": "validacao",
                         "protocolo": proto, "n": n, "mult": mult, "regime": "poisson", "W": "institucional", "phi": 0.0})
+    elif bateria == "reforco":
+        # EMENDA 4: as celulas do E1 de Casper e Parlia com r grande (o r do piloto era 91 e 465); sementes novas (base 10 000 000)
+        x = b["E1"]
+        for proto, n, mult, regime, w in itertools.product(REFORCO_PROTOCOLOS, x["n"], x["multiplicador_demanda"], x["regimes"], x["W"]):
+            out.append({"id": _id("ref", proto, "n%d" % n, "d%d" % mult, regime, w), "bateria": "reforco", "protocolo": proto,
+                        "n": n, "mult": mult, "regime": regime, "W": w, "phi": 0.0})
+    elif bateria == "cv2":
+        # EMENDA 4: repete os BFT (Poisson, institucional) em todo n ja medido, com o instrumento que grava L_tx p95 (`-tt.csv`)
+        for proto, n, mult in itertools.product(VALIDACAO_PROTOCOLOS, CV2_N, CV2_MULT):
+            out.append({"id": _id("cv2", proto, "n%d" % n, "d%d" % mult, "poisson", "institucional"), "bateria": "cv2", "protocolo": proto,
+                        "n": n, "mult": mult, "regime": "poisson", "W": "institucional", "phi": 0.0})
+    elif bateria == "sensibilidade":
+        # EMENDA 4: sensibilidades previstas na entrada (A_fixos) e ainda nao rodadas. T (fechamento por tempo) NAO existe no simulador.
+        base = {"bateria": "sensibilidade", "regime": "poisson", "W": "institucional", "phi": 0.0}
+        def add(proto, n, mult, variante, phi=0.0, **ov):
+            c = dict(base, protocolo=proto, n=n, mult=mult, variante=variante, phi=phi, **ov)
+            c["id"] = _id("sens", variante, proto, "n%d" % n, "d%d" % mult, "phi%g" % phi)
+            if phi > 0:
+                c.update({"universo": universo_do_sorteio(proto, n), "f": contagem_de_ataque(phi, n, proto)})
+            out.append(c)
+        for n, mult in itertools.product(SENS_N_HS, SENS_MULT):
+            add("hotstuff", n, mult, "rot", lider="ROTATING")
+            add("hotstuff", n, mult, "agg", assinatura="AGGREGATED")
+        for phi in (0.10, 0.30):
+            add("hotstuff", 16, 10, "rot", phi=phi, lider="ROTATING")
+        for proto, (variante, ov) in itertools.product(VALIDACAO_PROTOCOLOS, SENS_VARIANTES_BFT):
+            add(proto, 64, 100 if "L" in ov else 10, variante, **ov)  # L so pesa na saturacao (100 lambda_B); tx_B a 10 lambda_B
     else:
         raise ValueError("bateria desconhecida: " + bateria)
     ids = [c["id"] for c in out]
@@ -88,7 +119,7 @@ def celulas(bateria, entrada=None):
 
 
 def contagem_esperada():
-    return {"piloto": 20, "e1": 240, "e2": 30, "validacao": 18}
+    return {"piloto": 20, "e1": 240, "e2": 30, "validacao": 18, "sensibilidade": 26, "cv2": 42, "reforco": 96}
 
 
 def exigir(params, chaves, onde):
@@ -122,9 +153,14 @@ def resolver_params(params, cel):
     if "classpath_extra" not in p:  # classpath das dependencias do build (mvn dependency:build-classpath em target/cp.txt)
         cp = RAIZ / "target" / "cp.txt"
         p["classpath_extra"] = cp.read_text().strip() if cp.exists() else "target/dependency/*"
-    if cel.get("bateria") == "validacao" and "replicacoes_validacao" in params:
+    if cel.get("bateria") == "reforco" and "replicacoes_reforco" in params:
+        p["replicacoes"] = params["replicacoes_reforco"]
+    if cel.get("bateria") in ("validacao", "cv2") and "replicacoes_validacao" in params:
         p["replicacoes"] = params["replicacoes_validacao"]  # emenda 3: r reduzido nos pontos de validacao (custo ~ n^2)
-    p.update(params.get("por_n_W", {}).get("%s|%d|%s" % (cel["protocolo"], cel["n"], cel["W"]), {}))
+    chave = "%s|%d|%s" % (cel["protocolo"], cel["n"], cel["W"])
+    if cel.get("variante") and chave + "|" + cel["variante"] in params.get("por_n_W", {}):
+        chave += "|" + cel["variante"]  # timeouts calibrados por variante (blocos maiores => Tb maior)
+    p.update(params.get("por_n_W", {}).get(chave, {}))
     for chave, alvo in (("duracao_por_protocolo", "duracao_s"), ("janela_t0_por_protocolo", "janela_t0_s")):
         if cel["protocolo"] in params.get(chave, {}):
             p[alvo] = params[chave][cel["protocolo"]]
@@ -142,8 +178,8 @@ def comando(cel, params, entrada, saida, java="java"):
     saida = Path(saida)
     w_mbps = params.get("banda_restrita_mbps", a["banda_no_mbps"]["restrito"]) if cel["W"] == "restrito" \
         else a["banda_no_mbps"]["institucional"]
-    L = a["fechamento_bloco"]["lote_max_tx"]
-    s_tx = a["tx_B"]
+    L = cel.get("L") or a["fechamento_bloco"]["lote_max_tx"]
+    s_tx = cel.get("tx_B") or a["tx_B"]
     sig, ov = a["assinatura_individual_B"], a["overhead_mensagem_B"]
     # sem fallback: se a chave sumir da entrada falha alto (KeyError), nunca volta a =2 em silencio
     argv = [java, *a["hashcode_jvm_baterias"].split(), "-cp", "target/classes" + os.pathsep + params.get("classpath_extra", "target/dependency/*"),
@@ -169,7 +205,8 @@ def comando(cel, params, entrada, saida, java="java"):
                  "--hs-batch-size=%d" % L, "--hs-tx-size=%d" % s_tx, "--hs-individual-signature-size=%d" % sig,
                  "--hs-aggregated-signature-size=%d" % a["assinatura_agregada_B"],
                  "--hs-aggregated-share-size=%d" % a["parcela_agregada_B"], "--hs-message-overhead=%d" % ov,
-                 "--hs-signature-mode=" + a["assinatura_modo"]["caso_base"], "--hs-leader-policy=" + a["lider"]["hotstuff"],
+                 "--hs-signature-mode=" + (cel.get("assinatura") or a["assinatura_modo"]["caso_base"]),
+                 "--hs-leader-policy=" + (cel.get("lider") or a["lider"]["hotstuff"]),
                  "--hs-voter-encoding=%s" % params["hs_voter_encoding"]]
     elif proto == "tendermint":
         d = a["timeout"]["delta_fracao_da_base"]
