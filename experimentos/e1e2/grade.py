@@ -27,6 +27,8 @@ PROTOCOLO_MVP = {"pbft": "PBFT", "tendermint": "TENDERMINT", "hotstuff": "HOTSTU
 ATAQUE_SUPORTADO = {"pbft", "tendermint", "hotstuff", "pos_casper", "posa_parlia"}
 # faixas de semente-base (runSeed = base + n*1000 + trial): disjuntas entre si e das validacoes anteriores (< 1_000_000)
 SEMENTE_BASE = {"piloto": 4_000_000, "e1": 5_000_000, "e2": 6_000_000, "validacao": 7_000_000}
+VALIDACAO_PROTOCOLOS = ["pbft", "tendermint", "hotstuff"]   # emenda 3
+VALIDACAO_MULT = [10, 100]                                  # emenda 3 (Poisson, enlace institucional)
 NIVEIS_DEMANDA_PILOTO = 1  # o piloto roda 1 nivel de demanda (lambda_B) so para custo e transiente
 
 PARAMS_COMUNS = ["lambda_B_tps", "duracao_s", "janela_t0_s", "periodo_s", "sat_t", "replicacoes"]
@@ -50,7 +52,7 @@ def _id(*partes):
 
 
 def celulas(bateria, entrada=None):
-    """Lista de celulas (dict) da bateria 'piloto', 'e1' ou 'e2', em ordem deterministica."""
+    """Lista de celulas (dict) da bateria 'piloto', 'e1', 'e2' ou 'validacao', em ordem deterministica."""
     e = entrada or carregar_entrada()
     a, b = e["A_fixos"], e["B_regras"]
     out = []
@@ -73,6 +75,11 @@ def celulas(bateria, entrada=None):
                         "universo": universo_do_sorteio(proto, x["n"]),
                         "f": contagem_de_ataque(phi, x["n"], proto),
                         "phi_efetivo": round(contagem_de_ataque(phi, x["n"], proto) / universo_do_sorteio(proto, x["n"]), 4)})
+    elif bateria == "validacao":
+        # EMENDA 3: pontos fora da faixa ajustada (n = 256, 400, 800), so os BFT (Casper/Parlia saturam e tem r insuficiente)
+        for proto, n, mult in itertools.product(VALIDACAO_PROTOCOLOS, b["pontos_de_validacao_n"], VALIDACAO_MULT):
+            out.append({"id": _id("val", proto, "n%d" % n, "d%d" % mult, "poisson", "institucional"), "bateria": "validacao",
+                        "protocolo": proto, "n": n, "mult": mult, "regime": "poisson", "W": "institucional", "phi": 0.0})
     else:
         raise ValueError("bateria desconhecida: " + bateria)
     ids = [c["id"] for c in out]
@@ -81,7 +88,7 @@ def celulas(bateria, entrada=None):
 
 
 def contagem_esperada():
-    return {"piloto": 20, "e1": 240, "e2": 30}
+    return {"piloto": 20, "e1": 240, "e2": 30, "validacao": 18}
 
 
 def exigir(params, chaves, onde):
@@ -115,6 +122,8 @@ def resolver_params(params, cel):
     if "classpath_extra" not in p:  # classpath das dependencias do build (mvn dependency:build-classpath em target/cp.txt)
         cp = RAIZ / "target" / "cp.txt"
         p["classpath_extra"] = cp.read_text().strip() if cp.exists() else "target/dependency/*"
+    if cel.get("bateria") == "validacao" and "replicacoes_validacao" in params:
+        p["replicacoes"] = params["replicacoes_validacao"]  # emenda 3: r reduzido nos pontos de validacao (custo ~ n^2)
     p.update(params.get("por_n_W", {}).get("%s|%d|%s" % (cel["protocolo"], cel["n"], cel["W"]), {}))
     for chave, alvo in (("duracao_por_protocolo", "duracao_s"), ("janela_t0_por_protocolo", "janela_t0_s")):
         if cel["protocolo"] in params.get(chave, {}):

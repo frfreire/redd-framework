@@ -1,3 +1,5 @@
+> **SUPERADO pela EMENDA 3 (`experimentos/e1e2/PREREGISTRO-emenda-3.md`, 2026-11-24):** as 4 celulas abaixo foram MEDIDAS depois que a regra '0 blocos e resultado' passou a valer ao HotStuff. Mantido como registro historico.
+
 # Celulas do E2 NAO MEDIDAS (declaradas; nunca zero)
 
 e2-hotstuff-n16-phi0.1-{poisson,mmpp2} e e2-hotstuff-n16-phi0.3-{poisson,mmpp2}.

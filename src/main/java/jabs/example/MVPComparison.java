@@ -194,7 +194,7 @@ public class MVPComparison {
                             enableTransactions, txInterval, nodesMode, tendermintConfig, hotStuffConfig,
                             hotStuffByzantine);
                         
-                        if (metrics.getBlockCount() == 0 && hotStuffByzantine != null && "PBFT".equals(normalizeProtocol(protocol))) {
+                        if (metrics.getBlockCount() == 0 && hotStuffByzantine != null && deadlockEhResultado(protocol)) {
                             acc.addDeadlock(); // medido, nao falha (ver runPbftScenario); fora de Tb, Cb e Tt
                             // marca QUAL trial travou: os arquivos por corrida (-corrida/-demanda) desse trial tem aspecto de normal
                             Files.writeString(java.nio.file.Paths.get(outputRoot + "/" + protocol.toLowerCase() + "-" + validators
@@ -228,7 +228,7 @@ public class MVPComparison {
                 // After all trials for this protocol/validators, write to CSV
                 System.out.println("    → Writing results for " + protocol + " (n=" + validators + ") to CSV");
                 writeSingleResultToCSV(csvOut, protocol, validators, trials, acc);
-                if (!noAttack(hotStuffAttack) && "PBFT".equals(normalizeProtocol(protocol))) {
+                if (!noAttack(hotStuffAttack) && deadlockEhResultado(protocol)) {
                     // E2 (decisao humana): 0 blocos e resultado; declara quantos trials travaram, de quantos
                     String dl = deadlockCsvPath(csvOut);
                     boolean novo = !deadlockCsvIniciado; // 1a linha desta execucao: trunca e escreve o cabecalho
@@ -1267,6 +1267,12 @@ public class MVPComparison {
     }
 
     /** {@code .../mvp-results.csv} -&gt; {@code .../mvp-results-cb.csv} (sufixo antes da extensao; sem extensao, anexa). */
+    /** Protocolos em que "0 blocos sob ataque" e resultado (deadlock), nao falha: PBFT (decisao do humano) e HotStuff (emenda 3). */
+    static boolean deadlockEhResultado(String protocol) {
+        String p = normalizeProtocol(protocol);
+        return "PBFT".equals(p) || "HOTSTUFF".equals(p);
+    }
+
     /** O -deadlock.csv desta execucao ja foi iniciado (truncado)? Reiniciado a cada main: repeticao no mesmo diretorio nao duplica. */
     private static boolean deadlockCsvIniciado = false;
 
@@ -1707,7 +1713,14 @@ public class MVPComparison {
         scenario.setUniformBandwidthBps(uniformBandwidthBps);
         scenario.run();
         SimulationMetrics metrics = scenario.getMetrics();
-        metrics.setCbRede(CbRedeMedida.medir(scenario.getNetwork().getAllNodes(), metrics)); // HS-CB-fase2
+        if (metrics.getBlockCount() > 0) {
+            metrics.setCbRede(CbRedeMedida.medir(scenario.getNetwork().getAllNodes(), metrics)); // HS-CB-fase2
+        }
+        if (metrics.getBlockCount() == 0 && byzantine != null) {
+            // Emenda 3: igual ao PBFT. Com lider STABLE (sem rotacao na troca de visao), lider bizantino equivocador trava a altura 1:
+            // 0 blocos e MEDIDO (liveness perdida), nao falha; o laco conta o trial como travado e o -deadlock.csv declara.
+            return metrics;
+        }
         if (metrics.getBlockCount() == 0) {
             throw new IllegalStateException("HOTSTUFF finalizou 0 blocos em " + duration
                     + " s: Tb e C_B nao medidos (nao serao registrados como zero)");

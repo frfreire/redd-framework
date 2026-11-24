@@ -80,6 +80,8 @@ class Anova(unittest.TestCase):
         aj = al.holm([0.01, 0.04, 0.03])
         self.assertTrue(np.allclose(aj, [0.03, 0.06, 0.06]))
         self.assertTrue(all(0 <= v <= 1 for v in al.holm([0.9, 0.99])))
+        aj = al.holm([0.001, float("nan"), 0.2])  # NaN fica NaN e nao entra na contagem
+        self.assertTrue(np.isnan(aj[1]) and np.allclose([aj[0], aj[2]], [0.002, 0.2]))
 
     def test_recupera_efeitos_plantados_e_nao_inventa(self):
         rng = np.random.default_rng(3)
@@ -118,6 +120,37 @@ class Anova(unittest.TestCase):
         self.assertAlmostEqual(lam, 0.0, delta=0.2)  # log
         with self.assertRaises(ValueError):
             al.box_cox([1.0, -1.0, 2.0])
+
+    def test_games_howell_com_dois_grupos_e_o_teste_de_welch(self):
+        from scipy import stats
+        rng = np.random.default_rng(11)
+        x, y = rng.normal(0, 1, 30), rng.normal(0.8, 3, 50)
+        (_, _, _, p), = al.games_howell({"x": x, "y": y})
+        self.assertAlmostEqual(p, stats.ttest_ind(x, y, equal_var=False).pvalue, places=6)  # mata q sem sqrt2, df agrupado, k errado
+        self.assertTrue(np.isnan(al.games_howell({"a": [1.0, 1.0], "b": [2.0, 2.0]})[0][3]))
+
+    def test_anova_desbalanceada_bate_com_o_tipo_III_do_statsmodels(self):
+        import pandas as pd
+        import statsmodels.api as sm
+        import statsmodels.formula.api as smf
+        rng = np.random.default_rng(12)
+        A = np.array(["a1"] * 40 + ["a2"] * 17 + ["a1"] * 9 + ["a2"] * 30)
+        B = np.array(["b1"] * 57 + ["b2"] * 39)
+        y = 1 + (A == "a2") * 0.7 + (B == "b2") * 0.3 + ((A == "a2") & (B == "b2")) * 0.5 + rng.normal(0, 1, len(A))
+        res, _ = al.anova_fatorial(y, {"A": A, "B": B}, ordem=2)
+        m = smf.ols("y ~ C(A, Sum) * C(B, Sum)", data=pd.DataFrame({"y": y, "A": A, "B": B})).fit()
+        t3 = sm.stats.anova_lm(m, typ=3)
+        self.assertAlmostEqual(res["A"]["SS"], t3.loc["C(A, Sum)", "sum_sq"], places=6)
+        self.assertAlmostEqual(res["A*B"]["SS"], t3.loc["C(A, Sum):C(B, Sum)", "sum_sq"], places=6)
+
+    def test_art_acha_a_interacao_plantada_e_nao_o_efeito_principal_inexistente(self):
+        rng = np.random.default_rng(13)
+        A, B = np.repeat(["a1", "a2"], 120), np.tile(np.repeat(["b1", "b2"], 60), 2)
+        y = 5 + 2.0 * ((A == "a1") == (B == "b1")) + rng.normal(0, 0.5, 240)  # so interacao (cruzada): sem efeito principal
+        r = al.art(y, {"A": A, "B": B}, ordem=2)
+        self.assertLess(r["A*B"]["p"], 1e-10)
+        self.assertGreater(r["A"]["p"], 0.01)
+        self.assertGreater(r["B"]["p"], 0.01)
 
     def test_games_howell(self):
         rng = np.random.default_rng(6)

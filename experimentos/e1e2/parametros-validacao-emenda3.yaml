@@ -1,0 +1,116 @@
+_origem: gerado por experimentos/e1e2/calibrar.py a partir do piloto; nenhum valor
+  foi escolhido a mao
+theta_hat_pbft_n128_institucional_tx_s: 184.4444
+lambda_B_tps: 4.611111
+m_timeout: 2
+por_n_W:
+  hotstuff|4|institucional:
+    hs_view_timeout: 0.2542
+  hotstuff|4|restrito:
+    hs_view_timeout: 0.4943
+  hotstuff|16|institucional:
+    hs_view_timeout: 0.3279
+  hotstuff|16|restrito:
+    hs_view_timeout: 1.5002
+  hotstuff|64|institucional:
+    hs_view_timeout: 0.7468
+  hotstuff|64|restrito:
+    hs_view_timeout: 5.8286
+  hotstuff|128|institucional:
+    hs_view_timeout: 1.4588
+  hotstuff|128|restrito:
+    hs_view_timeout: 12.4426
+  tendermint|4|institucional:
+    tm_propose_timeout: 0.1148
+    tm_prevote_timeout: 0.1148
+    tm_precommit_timeout: 0.1148
+  tendermint|4|restrito:
+    tm_propose_timeout: 0.2939
+    tm_prevote_timeout: 0.2939
+    tm_precommit_timeout: 0.2939
+  tendermint|16|institucional:
+    tm_propose_timeout: 0.1464
+    tm_prevote_timeout: 0.1464
+    tm_precommit_timeout: 0.1464
+  tendermint|16|restrito:
+    tm_propose_timeout: 1.046
+    tm_prevote_timeout: 1.046
+    tm_precommit_timeout: 1.046
+  tendermint|64|institucional:
+    tm_propose_timeout: 0.4765
+    tm_prevote_timeout: 0.4765
+    tm_precommit_timeout: 0.4765
+  tendermint|64|restrito:
+    tm_propose_timeout: 3.5081
+    tm_prevote_timeout: 3.5081
+    tm_precommit_timeout: 3.5081
+  tendermint|128|institucional:
+    tm_propose_timeout: 0.8298
+    tm_prevote_timeout: 0.8298
+    tm_precommit_timeout: 0.8298
+  tendermint|128|restrito:
+    tm_propose_timeout: 6.5109
+    tm_prevote_timeout: 6.5109
+    tm_precommit_timeout: 6.5109
+  hotstuff|256|institucional:
+    hs_view_timeout: 3.4011
+  hotstuff|400|institucional:
+    hs_view_timeout: 6.4367
+  hotstuff|800|institucional:
+    hs_view_timeout: 18.7804
+  tendermint|256|institucional:
+    tm_propose_timeout: 1.5314
+    tm_prevote_timeout: 1.5314
+    tm_precommit_timeout: 1.5314
+  tendermint|400|institucional:
+    tm_propose_timeout: 2.3053
+    tm_prevote_timeout: 2.3053
+    tm_precommit_timeout: 2.3053
+  tendermint|800|institucional:
+    tm_propose_timeout: 4.4295
+    tm_prevote_timeout: 4.4295
+    tm_precommit_timeout: 4.4295
+banda_restrita_mbps: 10
+periodo_s: 20
+sat_t: 10
+replicacoes: 29
+pbft_max_future_horizon: 1000
+hs_max_future_view_horizon: 1000
+hs_voter_encoding: BITMAP
+tm_max_future_horizon: 1000
+tm_proposer_signature_size: 64
+tx_gas: 21000
+duracao_por_protocolo:
+  pbft: 150
+  tendermint: 150
+  hotstuff: 150
+  pos_casper: 3000
+  posa_parlia: 1200
+janela_t0_por_protocolo:
+  pbft: 5
+  tendermint: 4
+  hotstuff: 7
+  pos_casper: 435
+  posa_parlia: 240
+duracao_s: 150
+janela_t0_s: 30
+_provisorios:
+- duracao_*
+- periodo_s
+- janela_t0_por_protocolo.posa_parlia
+_calibracao_piloto_2026-11-23:
+  fim_transiente: 'Welch por protocolo: BFT = maior corte entre n e entre os dois
+    enlaces (matriz-v1, 10 replicacoes, 150 s), arredondado para cima em 1 s; Casper
+    = corte do piloto r10 (435 s); Parlia: Welch NAO confiavel (poucos blocos por
+    replicacao) - mantido o provisorio de 20% da duracao (240 s)'
+  replicacoes: 'r = maximo entre protocolos e metricas (latencia, Cb, ConfRate), precisao
+    relativa 5%: 29 (alerta se > 30: nao)'
+  sat_t: '10: nas execucoes estaveis (Q_end<=1000, n=130) o t maximo foi 5,23 (0 falsos
+    SATURATED a t>10); nas saturadas (n=221) o t minimo foi 35,9 (poder 100%%). Amostra
+    so de BFT; Casper e Parlia saturam em todos os niveis'
+  duracao: '150 s (BFT, 7,5 periodos de 20 s), 3000 s (Casper), 1200 s (Parlia): >=
+    5 periodos; NAO derivada de Welch (provisoria)'
+_origem_validacao: 'emenda 3: copia de parametros-calibrados.yaml + replicacoes_validacao
+  + timeouts = 2*Tb medido a 100 lambda_B (1 trial, timeouts de 20 s) em n=256,400,800
+  W institucional'
+replicacoes_validacao: 10
