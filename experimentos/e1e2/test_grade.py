@@ -90,7 +90,7 @@ class Grade(unittest.TestCase):
     def test_comando_tem_flags_obrigatorias(self):
         for c in grade.celulas("e1", ENTRADA)[::17]:
             a = " ".join(grade.comando(c, P, ENTRADA, "out"))
-            for f in ("--trials=", "--seed=", "--n-semantics=nodes", "-XX:hashCode=2", "--load-record=true", "--demand-regime=",
+            for f in ("--trials=", "--seed=", "--n-semantics=nodes", "-XX:hashCode=3", "--load-record=true", "--demand-regime=",
                       "--demand-rate-tps=", "--node-bandwidth-mbps="):
                 self.assertIn(f, a, c["id"])
             self.assertEqual(("--demand-mmpp-eta" in a), c["regime"] == "mmpp2", c["id"])

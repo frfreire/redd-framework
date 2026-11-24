@@ -33,6 +33,16 @@ class R:
 CEL = {"id": "x"}
 
 
+class Timeout(unittest.TestCase):
+    def test_timeout_mata_a_arvore_e_nao_trava_nos_pipes_herdados(self):
+        import time
+        pai = ("import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); time.sleep(60)")
+        t0 = time.time()
+        with self.assertRaises(subprocess.TimeoutExpired):
+            executar.rodar_com_arvore([sys.executable, "-c", pai], timeout=2)
+        self.assertLess(time.time() - t0, 20, "o neto que herdou os pipes foi morto junto (subprocess.run puro esperaria ~60 s)")
+
+
 class Executar(unittest.TestCase):
     def test_sucesso_grava_ok_so_com_resultado(self):
         with tempfile.TemporaryDirectory() as d:

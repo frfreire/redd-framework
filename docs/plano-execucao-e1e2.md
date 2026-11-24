@@ -10,7 +10,7 @@ O plano não depende de merge: todo passo parte de uma branch de integração ú
 ## 1. Regras de execução (valem em todos os passos)
 - **Um passo por vez**, na ordem abaixo. Um passo só começa quando a **porta** do anterior passou.
 - **Branch de integração** `exec/e1e2`, partindo do `main` atual; cada tarefa é um commit (ou série) nela; um PR único e crescente para o `main`.
-- **Porta de tarefa de código (loop 2):** `mvn test` completo sem falha **e** mutantes da própria tarefa rodados pelo builder **e** critic de contexto limpo APROVADO em ≤ 3 rodadas **e** não regressão com o registro desligado idêntica byte a byte, com `-XX:hashCode=2`, contra o commit anterior.
+- **Porta de tarefa de código (loop 2):** `mvn test` completo sem falha **e** mutantes da própria tarefa rodados pelo builder **e** critic de contexto limpo APROVADO em ≤ 3 rodadas **e** não regressão com o registro desligado idêntica byte a byte, com `-XX:hashCode=3 (baterias; =2 so na nao regressao; decisao de 23/11/2026)`, contra o commit anterior.
 - **Se o critic rejeitar 3 vezes:** a tarefa vira `PENDENTE_REVISAO_HUMANA` no jsonl, **os passos que dependem dela são pulados e o plano segue com os independentes**; ao final, o relatório lista o que foi pulado. Isso é a única coisa que fica para o humano, e não bloqueia o resto.
 - **Falha de teste ou de não regressão:** corrigir, no máximo 3 tentativas; esgotadas, mesmo tratamento acima.
 - **Registro:** cada passo grava no jsonl e na memória do ruflo (`namespace decisions`) o que fez, o veredito do critic e o que NÃO foi verificado.
@@ -33,7 +33,7 @@ O plano não depende de merge: todo passo parte de uma branch de integração ú
 ### Passo 3: orquestração (sem tocar o simulador)
 Pacote `experimentos/e1e2/` copiando o padrão das validações já feitas:
 - `grade.py` lê os YAML corrigidos e gera as células e o manifesto, com sementes disjuntas das já usadas (como `checar-sementes-*.py`);
-- `executar.py` roda em lote paralelo (≤ 8 JVMs), com `--trials` e `--seed` explícitos, `-XX:hashCode=2`, **retomada** (pula célula íntegra) e **timeout por célula** = 4× o custo medido no piloto de custo (automático);
+- `executar.py` roda em lote paralelo (≤ 8 JVMs), com `--trials` e `--seed` explícitos, `-XX:hashCode=3 (baterias; =2 so na nao regressao; decisao de 23/11/2026)`, **retomada** (pula célula íntegra) e **timeout por célula** = 4× o custo medido no piloto de custo (automático);
 - `coletar.py` consolida os CSV de bloco, `-nos` e `-corrida` num CSV só;
 - `checar-integridade.py` confere contagem de células, ausência de `-1` onde a métrica deveria existir e igualdade do MD5 entre as duas JVMs.
 - **Porta:** teste de unidade da grade (contagens e disjunção de sementes) e uma execução de fumaça de 2 células, integridade OK.
