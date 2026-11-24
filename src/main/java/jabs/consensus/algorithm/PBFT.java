@@ -654,8 +654,18 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
         String phase = prePrepare ? "PRE_PREPARE" : "COMMIT";
         java.util.List<Node> neighbors = this.peerBlockchainNode.getP2pConnections().getNeighbors();
         int half = requireEquivocationSplit(neighbors, phase);
-        PBFTBlock a = proposalBlock((PBFTBlock) block);
-        PBFTBlock b = conflictingProposalBlock((PBFTBlock) block, a);
+        PBFTBlock a;
+        PBFTBlock b;
+        if (!prePrepare && peerBlockchainNode.getSimulator().getDemandSource() != null) {
+            // COMMIT equivocado COM demanda: os dois blocos sao FABRICADOS pelo ataque (nunca propostos). Nenhum deles retira tx da
+            // fila: antes, 'a' drenava ate L tx a cada commit de cada no bizantino e o lider honesto propunha bloco vazio
+            // (E2: 38% de blocos vazios e so ~33% das tx confirmadas, com 97% dos blocos finalizados).
+            a = fabricatedBlock((PBFTBlock) block);
+            b = fabricatedBlock((PBFTBlock) block);
+        } else {
+            a = proposalBlock((PBFTBlock) block);
+            b = conflictingProposalBlock((PBFTBlock) block, a);
+        }
         for (int i = 0; i < neighbors.size(); i++) {
             Node nb = neighbors.get(i);
             B chosen = (B) ((i < half) ? a : b);
@@ -861,6 +871,13 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
         return BlockFactory.samplePBFTBlockFromQueue(peerBlockchainNode.getSimulator(),
                 (PBFTNode) this.peerBlockchainNode, parent,
                 (java.util.Set<jabs.ledgerdata.pbft.PBFTTx>) src.take(src.getBatchMax()));
+    }
+
+    /** Bloco fabricado pelo ataque: MESMO tamanho do bloco de referencia, sem transacoes, objeto novo (hash distinto). */
+    private PBFTBlock fabricatedBlock(PBFTBlock reference) {
+        return new jabs.ledgerdata.pbft.PBFTBlockWithTx(reference.getSize(), reference.getHeight() + 1,
+                peerBlockchainNode.getSimulator().getSimulationTime(), (PBFTNode) this.peerBlockchainNode, reference,
+                new java.util.HashSet<>());
     }
 
     /** Bloco conflitante da equivocacao: o de sempre; com demanda, MESMO tamanho do real e sem transacoes (nao drena a fila). */
