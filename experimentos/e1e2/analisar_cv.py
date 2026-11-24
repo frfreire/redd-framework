@@ -219,6 +219,47 @@ def relatorio(raiz_e1, raiz_cv2, raiz_val, corte, params, entrada, raiz_ref=None
     return rel
 
 
+def renderizar(rel):
+    """Markdown MECANICO (tabelas; nenhuma conclusao)."""
+    L = ["# ANALISE CV (mecanica) — metamodelos candidatos, CV1a, fronteiras observadas, reforco", "",
+         "Sem veredito. **Nenhum metamodelo foi escolhido.** Fronteiras = maior n da grade com a mediana dentro do limiar em todos os n menores (sem extrapolacao); `_censurado` = a grade inteira cumpre. L_tx p95 e censurado a direita sob saturacao (so tx finalizadas): subestimado.", "",
+         "## Metamodelos candidatos de Tb (ajuste no E1, validacao em n = 256, 400, 800)", "",
+         "| protocolo | modelo | parametros | pontos val. | cobertura IP95 | MAPE | MAPE <= 0,10 |", "|---|---|---|---|---|---|---|"]
+    for p, ms in rel["candidatos_Tb"].items():
+        for m, v in ms.items():
+            if "estado" in v:
+                L.append("| %s | %s | %s |" % (p, m, v))
+            else:
+                L.append("| %s | %s | %d | %d | %.2f | %.3f | %s |" % (p, m, v["parametros"], v.get("pontos_validacao", 0), v.get("cobertura_ip95", float("nan")), v.get("mape", float("nan")), v["mape_dentro_do_limiar"]))
+    L += ["", "## CV1a: Theta_hat (Poisson, 100 lambda_B) contra lambda_pico = 10 x demanda x lambda_B", "",
+          "| protocolo | n | Theta_hat (tx/s) | replicacoes saturadas | Theta >= pico x1 | x10 | x100 |", "|---|---|---|---|---|---|---|"]
+    for l in rel["CV1a"]["linhas"]:
+        g = l["theta_ge_lambda_pico"]
+        L.append("| %s | %d | %s | %d | %s | %s | %s |" % (l["protocolo"], l["n"], "NAO_SATUROU" if l["theta_hat"] is None else "%.1f" % l["theta_hat"], l["replicacoes_saturadas"], g["d1"], g["d10"], g["d100"]))
+    for titulo, chave, un in (("CV2: L_tx p95 (s) — mediana por n e n_max observado", "CV2_fronteira_Ltx_p95", "L_max s = 2 / 5 / 10"),
+                              ("CV3: U_block_max — mediana por n e n_max observado", "CV3_fronteira_U_block_max", "U_max = 0,5 / 0,7 / 0,9")):
+        L += ["", "## " + titulo + " (" + un + ")", ""]
+        d = rel[chave]
+        if isinstance(d, str):
+            L.append(d)
+            continue
+        L += ["| protocolo|demanda | mediana por n | n_max observado (limiares na ordem) |", "|---|---|---|"]
+        for k, v in d.items():
+            if isinstance(v, str):
+                L.append("| %s | %s | |" % (k, v))
+            else:
+                L.append("| %s | %s | %s |" % (k, ", ".join("%s: %.3g" % (n, x) for n, x in v["mediana_por_n"].items()),
+                                               ", ".join("%s%s" % (v["n_max_observado"][lim], "+" if v["n_max_observado"][lim + "_censurado"] else "") for lim in [x for x in v["n_max_observado"] if not x.endswith("_censurado")])))
+    if "reforco_casper_parlia" in rel:
+        L += ["", "## Reforco de r (Casper e Parlia, r = 500): r necessario (precisao 5%) e fim do transiente por Welch", ""]
+        for p, v in rel["reforco_casper_parlia"].items():
+            L += ["**%s** — %d celulas, Welch confiavel em %d; corte da emenda 2 = %s s; corte Welch maximo = %s s" % (p, v["celulas_concluidas"], v["celulas_com_welch_confiavel"], v["corte_provisorio_emenda2_s"], v["corte_welch_maximo_s"]), ""]
+            for k in ("r_necessario_com_corte_emenda2", "r_necessario_com_corte_welch"):
+                L.append("- %s: %s" % (k, v[k]))
+            L.append("")
+    return chr(10).join(L) + chr(10)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--raiz-e1", required=True)
@@ -234,6 +275,7 @@ def main(argv=None):
     corte = yaml.safe_load(open(a.corte, encoding="utf-8"))["corte_transiente_analise_s"]
     rel = relatorio(a.raiz_e1, a.raiz_cv2, a.raiz_val, corte, params, entrada, a.raiz_ref)
     Path(a.saida).write_text(json.dumps(rel, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
+    Path(a.saida).with_suffix(".md").write_text(renderizar(rel), encoding="utf-8")
     print("analise CV escrita em", a.saida)
     return 0
 
