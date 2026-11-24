@@ -105,6 +105,35 @@ class DemandSourceCloseTimeTest {
     }
 
     @Test
+    void loteIncompletoSoFechaDepoisDeTInteiroDesdeASuaPrimeiraTxMesmoAposCorteDeLoteAnterior() {
+        // mata o mutante "Cut sem token / cutNow sem invalidar": o Cut velho de um lote fechado por L nao pode fechar o lote seguinte antes de T
+        double T = 2.0;
+        int L = 3;
+        Simulator sim = new Simulator();
+        DemandSource<PBFTTx> s = fonte(sim, 17, 1.5, L, T);
+        s.start();
+        int incompletos = 0;
+        int completos = 0;
+        while (sim.isThereMoreEvents() && sim.peekEventTime() < 400.0) {
+            sim.executeNextEvent();
+            Set<PBFTTx> t = s.take(1000);
+            if (t.isEmpty()) {
+                continue;
+            }
+            double agora = sim.getSimulationTime();
+            double maisAntiga = t.stream().mapToDouble(PBFTTx::getArrivalTime).min().getAsDouble();
+            if (t.size() < L) {
+                incompletos++;
+                assertTrue(agora - maisAntiga >= T - 1e-9, "lote incompleto fechou com " + (agora - maisAntiga) + " s < T=" + T);
+            } else {
+                completos++;
+                assertTrue(agora - maisAntiga <= T + 1e-9);
+            }
+        }
+        assertTrue(incompletos > 5 && completos > 20, "o cenario exercita os dois modos de fechamento: " + incompletos + "/" + completos);
+    }
+
+    @Test
     void naoConsomeAleatoriedadeAsChegadasSaoAsMesmasComOuSemT() {
         Simulator a = new Simulator();
         DemandSource<PBFTTx> sa = fonte(a, 21, 15.0, 100, 0.0);
