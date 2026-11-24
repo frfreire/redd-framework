@@ -10,6 +10,8 @@ O n_max(λ) por metamodelo **não** é reportado como estimativa: nenhum dos qua
 
 - **Antes:** o simulador não tinha T. O proponente tirava até L tx da fila no instante de propor (bloco vazio se nada esperava). O Fabric tem `BatchTimeout` de 2 s no orderer (`rede-fabric/configtx/configtx.yaml`: `BatchSize.MaxMessageCount` = 10, `BatchTimeout` = 2 s): a carga medida no gateway mostrou L_tx p95 ≈ 2,05 s a 1·λ_B, que o simulador não reproduzia.
 - **Agora (flag `--demand-close-time-s=T`, opcional):** as chegadas vão para um lote **aberto**; o lote fecha ao atingir L tx **ou** T s depois da **primeira** tx dele, e suas tx passam para a fila **pronta**, de onde o proponente tira (`take`). **O proponente não espera:** sem lote pronto propõe bloco vazio, como já ocorria. Sem a flag nada muda: nenhum evento extra, nenhum sorteio consumido; PBFT e HotStuff n = 16, ×10·λ_B com 3 trials saem **idênticos** aos do E1 (só `BlockHashCode`, já declarado como não reproduzível). O fechamento é um evento com *token* (o corte por tamanho invalida o corte por tempo agendado). Arquivos: `DemandSource.java`, `DemandFlags.java`, `MVPComparison.java`; testes `DemandSourceCloseTimeTest` (7) e `MVPComparisonCloseTimeTest` (2).
+- **Q(t) muda de significado com T:** a fila medida (`Q`, `Q_end`, `pending()`) passa a incluir o lote **aberto** (prontas + aberto); o balanço `Generated = Q_end + Taken` continua valendo. Nas baterias sem T não há diferença.
+- **Critic de contexto limpo: APROVADO_COM_RESSALVAS** (sem bloqueantes; lógica do token, balanço de tx e ausência de efeito sem T conferidos). Tratada a ressalva de teste fraco: novo teste que mata o mutante "corte por tempo sem checar o token" (verificado por mutação: falha com `lote incompleto fechou com 1,09 s < T = 2 s`). O mutante "corte por tamanho sem `batchToken++`" é **equivalente** (o token do lote seguinte, incrementado ao armar o relógio, já invalida o corte antigo). Declarado: o teste "sem T nada muda" compara dois runs do mesmo código (a equivalência real com o E1 foi checada em 2 células, PBFT e HotStuff n = 16 ×10·λ_B).
 - **Limite do modelo:** T age no gerador de demanda, não dentro de cada núcleo de consenso. O lote fecha e **espera pelo próximo slot de proposta do protocolo** (o proponente não segura a proposta até o lote fechar, porque PBFT, HotStuff e Tendermint propõem de forma síncrona dentro do núcleo e atrasar a proposta mudaria a lógica de timeouts). A latência com T é, portanto, a espera pelo fechamento **mais** o ritmo do protocolo.
 
 ## 3. Célula de comparação com o Fabric (bateria `fabric_cmp`, 4 células, r = 29, semente-base 12 000 000)
@@ -32,3 +34,14 @@ Leitura mecânica: sem T o simulador ficava a ~0,12 s a ×10 e dava p95 < 0,5 s 
 - Não varia T (só T = 2 s) nem L além do configtx; não adiciona Tendermint/HotStuff/Casper/Parlia à comparação com o Fabric.
 
 ### Arquivos
+
+| Arquivo | SHA-256 |
+|---|---|
+| `src/main/java/jabs/demand/DemandSource.java` | `6b9cfc7416ad66e4dcde667ffa8bd8a19a95963c622266b4cba30e5eac4f485f` |
+| `src/main/java/jabs/demand/DemandFlags.java` | `b508b5b3d3a7f0be4a72a0e855a95dbb42775d5925f2be257427064ec126d57f` |
+| `src/main/java/jabs/example/MVPComparison.java` | `2e3c47104e8f4c6da2f13d3a5575a92a52c50619db82c3c1183c1ed8ce9f2ec8` |
+| `src/test/java/jabs/demand/DemandSourceCloseTimeTest.java` | `109fa858693a2cafdc64a0cbb6141ecad1e9115851462d3ea00f69420a79f2f8` |
+| `src/test/java/jabs/example/MVPComparisonCloseTimeTest.java` | `a79b52cdeab0e58bc771c70940dea90c58b0c88cb8e87d69972b9a1d332829a9` |
+| `experimentos/e1e2/grade.py` | `ccb489a492548643b662ba492d3fca32729914a39ca515f7ae24fb854fc012a3` |
+| `experimentos/e1e2/test_emenda5.py` | `da9b6c2ccc9388cb6003b9fce7fba519837097f305aee63b8918421eb4ea2973` |
+| `experimentos/fabric/parecer_fabric.py` | `709deef3703832bd70f061bb2baa3e14d5fb2d7cca192cd54fdc60776d13838a` |
