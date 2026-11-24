@@ -124,7 +124,7 @@ def piloto(raiz, params):
 
 
 FATORES = ["protocolo", "n", "mult", "regime", "W"]
-FATORES_DA_BATERIA = {"reforco": FATORES, "cv2": ["protocolo", "n", "mult"], "e1": FATORES, "validacao": ["protocolo", "n", "mult"], "e2": ["protocolo", "phi", "regime"]}  # so os que variam
+FATORES_DA_BATERIA = {"e1t": FATORES, "reforco": FATORES, "cv2": ["protocolo", "n", "mult"], "e1": FATORES, "validacao": ["protocolo", "n", "mult"], "e2": ["protocolo", "phi", "regime"]}  # so os que variam
 
 
 def dataset(raiz, bateria, params, corte=None, excluidas=None):
@@ -207,7 +207,7 @@ def main(argv=None):
     p.add_argument("--saida", required=True)
     r = sub.add_parser("resultados")
     r.add_argument("--raiz", required=True)
-    r.add_argument("--bateria", required=True, choices=["e1", "e2", "validacao", "cv2", "reforco"])
+    r.add_argument("--bateria", required=True, choices=["e1", "e1t", "e2", "validacao", "cv2", "reforco"])
     r.add_argument("--params", required=True)
     r.add_argument("--saida", required=True)
     r.add_argument("--corte", default=None, help="YAML com corte_transiente_analise_s por protocolo (parametros-analise-emenda2.yaml)")
