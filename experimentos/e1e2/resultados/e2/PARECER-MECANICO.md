@@ -7,10 +7,10 @@ Pré-registro: `experimentos/e1e2/PREREGISTRO.md` (SHA-256 `ebc141cb…`).
 |---|---|---|---|---|---|---|---|---|---|
 | pbft | 0 | 0 (0.0) | poisson | 29/0 | 0.060 ± 0.000 | 0.0039 ± 0.0000 | 0.09 ± 0.00 | 46.09 | 0.0% |
 | pbft | 0 | 0 (0.0) | mmpp2 | 29/0 | 0.060 ± 0.000 | 0.0039 ± 0.0003 | 0.10 ± 0.00 | 45.34 | 0.1% |
-| pbft | 0.1 | 2 (0.125) | poisson | 25/4 | 0.062 ± 0.000 | 0.0029 ± 0.0000 | 0.07 ± 0.00 | 14.85 | 67.8% |
-| pbft | 0.1 | 2 (0.125) | mmpp2 | 25/4 | 0.062 ± 0.000 | 0.0029 ± 0.0001 | 0.07 ± 0.00 | 14.09 | 68.5% |
-| pbft | 0.3 | 5 (0.3125) | poisson | 21/8 | 0.082 ± 0.002 | 0.0030 ± 0.0001 | 0.10 ± 0.00 | 14.91 | 67.7% |
-| pbft | 0.3 | 5 (0.3125) | mmpp2 | 21/8 | 0.082 ± 0.002 | 0.0030 ± 0.0002 | 0.10 ± 0.00 | 14.56 | 68.1% |
+| pbft | 0.1 | 2 (0.125) | poisson | 25/4 | 0.062 ± 0.000 | 0.0039 ± 0.0000 | 0.10 ± 0.00 | 46.05 | 0.0% |
+| pbft | 0.1 | 2 (0.125) | mmpp2 | 25/4 | 0.062 ± 0.000 | 0.0038 ± 0.0003 | 0.11 ± 0.00 | 44.66 | 0.1% |
+| pbft | 0.3 | 5 (0.3125) | poisson | 21/8 | 0.083 ± 0.001 | 0.0042 ± 0.0000 | 0.13 ± 0.00 | 46.06 | 0.1% |
+| pbft | 0.3 | 5 (0.3125) | mmpp2 | 21/8 | 0.083 ± 0.002 | 0.0042 ± 0.0005 | 0.14 ± 0.01 | 45.50 | 0.2% |
 | tendermint | 0 | 0 (0.0) | poisson | 29/0 | 0.059 ± 0.000 | 0.0039 ± 0.0000 | 0.09 ± 0.00 | 46.09 | 0.0% |
 | tendermint | 0 | 0 (0.0) | mmpp2 | 29/0 | 0.059 ± 0.000 | 0.0039 ± 0.0003 | 0.10 ± 0.00 | 45.42 | 0.1% |
 | tendermint | 0.1 | 2 (0.125) | poisson | 29/0 | 0.062 ± 0.000 | 0.0047 ± 0.0001 | 0.16 ± 0.01 | 42.10 | 8.7% |
@@ -39,6 +39,7 @@ Pré-registro: `experimentos/e1e2/PREREGISTRO.md` (SHA-256 `ebc141cb…`).
 ## Declarações
 
 - **HotStuff com φ > 0 não foi medido** (4 células): trial sem blocos sob equivocação aborta o instrumento (a regra '0 blocos é resultado' vale só ao PBFT). Estender exige emenda do pré-registro.
+- **EMENDA 1 (24/11/2026, `PREREGISTRO-emenda-1.md`):** as 4 células `pbft` com φ>0 foram **refeitas** com o instrumento corrigido (o COMMIT equivocado drenava a fila de demanda: 39% de blocos vazios e ConfRate 14,9 tx/s no resultado antigo, **arquivado e descartado**). Depois da correção o PBFT sob equivocação de não-líderes fica ~igual ao baseline em ConfRate; o efeito grande restante é o travamento por líder bizantino (≈ f/n).
 - **PBFT:** a coluna trials mostra medidos/travados (deadlock do primário bizantino sem troca de visão) — é resultado, não falha.
 - **Casper e Parlia:** a equivocação quase não tem efeito mensurável (o algoritmo neutraliza o voto duplo por contagem de votante); Parlia φ=0,30 = f=2 de 5 validadores (φ efetivo 0,4, além da faixa BFT).
 - **Tt sob ataque é censurado à direita** (tx de bloco abandonado não volta à fila): a coluna 'tx tiradas e não confirmadas' mede a ordem do viés.
