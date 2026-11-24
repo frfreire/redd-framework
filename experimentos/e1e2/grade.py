@@ -26,11 +26,12 @@ PROTOCOLO_MVP = {"pbft": "PBFT", "tendermint": "TENDERMINT", "hotstuff": "HOTSTU
 # protocolos que o MVPComparison ataca (isAttackCapable): os cinco do estudo (PBFT puro, Casper e Parlia desde o E2).
 ATAQUE_SUPORTADO = {"pbft", "tendermint", "hotstuff", "pos_casper", "posa_parlia"}
 # faixas de semente-base (runSeed = base + n*1000 + trial): disjuntas entre si e das validacoes anteriores (< 1_000_000)
-SEMENTE_BASE = {"piloto": 4_000_000, "e1": 5_000_000, "e2": 6_000_000, "validacao": 7_000_000, "sensibilidade": 8_000_000, "cv2": 9_000_000, "reforco": 10_000_000}
+SEMENTE_BASE = {"piloto": 4_000_000, "e1": 5_000_000, "e2": 6_000_000, "validacao": 7_000_000, "sensibilidade": 8_000_000, "cv2": 9_000_000, "reforco": 10_000_000, "fabric_cmp": 12_000_000}
 VALIDACAO_PROTOCOLOS = ["pbft", "tendermint", "hotstuff"]   # emenda 3
 SENS_N_HS, SENS_MULT = [16, 64, 128], [10, 100]            # emenda 4: HotStuff ROTATING e AGGREGATED
 SENS_VARIANTES_BFT = [("L10", {"L": 10}), ("L500", {"L": 500}), ("tx4698", {"tx_B": 4698}), ("tx7031", {"tx_B": 7031})]  # entrada: L e tx_B
 VALIDACAO_MULT = [10, 100]
+FABRIC_L, FABRIC_T, FABRIC_T0, FABRIC_MULT = 10, 2.0, 30.0, [1, 10]  # emenda 5: = configtx do orderer e rodar_fabric.py (t0 = 30 s)
 REFORCO_PROTOCOLOS = ["pos_casper", "posa_parlia"]                # emenda 4
 CV2_N, CV2_MULT = [4, 16, 64, 128, 256, 400, 800], [10, 100]   # emenda 4                                  # emenda 3 (Poisson, enlace institucional)
 NIVEIS_DEMANDA_PILOTO = 1  # o piloto roda 1 nivel de demanda (lambda_B) so para custo e transiente
@@ -84,6 +85,12 @@ def celulas(bateria, entrada=None):
         for proto, n, mult in itertools.product(VALIDACAO_PROTOCOLOS, b["pontos_de_validacao_n"], VALIDACAO_MULT):
             out.append({"id": _id("val", proto, "n%d" % n, "d%d" % mult, "poisson", "institucional"), "bateria": "validacao",
                         "protocolo": proto, "n": n, "mult": mult, "regime": "poisson", "W": "institucional", "phi": 0.0})
+    elif bateria == "fabric_cmp":
+        # EMENDA 5: o simulador com os parametros do orderer do Fabric (configtx: BatchSize 10, BatchTimeout 2 s), PBFT n = 4, com e sem T
+        for mult, variante in itertools.product(FABRIC_MULT, ("T2", "T0")):
+            out.append({"id": _id("fabcmp", variante, "pbft", "n4", "d%d" % mult), "bateria": "fabric_cmp", "protocolo": "pbft", "n": 4,
+                        "mult": mult, "regime": "poisson", "W": "institucional", "phi": 0.0, "variante": variante, "L": FABRIC_L,
+                        "T": FABRIC_T if variante == "T2" else None, "t0": FABRIC_T0})
     elif bateria == "reforco":
         # EMENDA 4: as celulas do E1 de Casper e Parlia com r grande (o r do piloto era 91 e 465); sementes novas (base 10 000 000)
         x = b["E1"]
@@ -119,7 +126,7 @@ def celulas(bateria, entrada=None):
 
 
 def contagem_esperada():
-    return {"piloto": 20, "e1": 240, "e2": 30, "validacao": 18, "sensibilidade": 26, "cv2": 42, "reforco": 96}
+    return {"piloto": 20, "e1": 240, "e2": 30, "validacao": 18, "sensibilidade": 26, "cv2": 42, "reforco": 96, "fabric_cmp": 4}
 
 
 def exigir(params, chaves, onde):
@@ -188,11 +195,13 @@ def comando(cel, params, entrada, saida, java="java"):
             "--duration=%s" % params["duracao_s"], "--seed=%d" % SEMENTE_BASE[cel["bateria"]],
             "--n-semantics=" + a["semantica_de_n"], "--output=" + str(saida), "--csv-out=" + str(saida / "mvp-results.csv"),
             "--node-bandwidth-mbps=%s" % w_mbps,
-            "--load-record=true", "--load-record-t0=%s" % params["janela_t0_s"]]
+            "--load-record=true", "--load-record-t0=%s" % (cel.get("t0") or params["janela_t0_s"])]
     # demanda (ADR-0013): taxa media = multiplicador x lambda_B; regime Poisson ou MMPP-2 de mesma media
     argv += ["--demand-regime=" + cel["regime"], "--demand-rate-tps=%r" % (cel["mult"] * params["lambda_B_tps"]),
-             "--demand-batch-max=%d" % L, "--demand-tx-bytes=%d" % s_tx, "--demand-t0=%s" % params["janela_t0_s"],
+             "--demand-batch-max=%d" % L, "--demand-tx-bytes=%d" % s_tx, "--demand-t0=%s" % (cel.get("t0") or params["janela_t0_s"]),
              "--demand-sat-t=%s" % params["sat_t"]]
+    if cel.get("T"):  # fechamento de lote por tempo (emenda 5)
+        argv += ["--demand-close-time-s=%r" % cel["T"]]
     if cel["regime"] == "mmpp2":
         r = entrada["B_regras"]["razao_pico_media"]
         argv += ["--demand-mmpp-eta=%s" % r["eta"], "--demand-window-s=%r" % (r["W_janela_sobre_P"] * params["periodo_s"]),
