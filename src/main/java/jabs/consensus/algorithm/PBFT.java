@@ -873,7 +873,6 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
                 (java.util.Set<jabs.ledgerdata.pbft.PBFTTx>) src.take(src.getBatchMax()));
     }
 
-    /** Bloco conflitante da equivocacao: o de sempre; com demanda, MESMO tamanho do real e sem transacoes (nao drena a fila). */
     /** Bloco fabricado pelo ataque: MESMO tamanho do bloco de referencia, sem transacoes, objeto novo (hash distinto). */
     private PBFTBlock fabricatedBlock(PBFTBlock reference) {
         return new jabs.ledgerdata.pbft.PBFTBlockWithTx(reference.getSize(), reference.getHeight() + 1,
@@ -881,6 +880,7 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
                 new java.util.HashSet<>());
     }
 
+    /** Bloco conflitante da equivocacao: o de sempre; com demanda, MESMO tamanho do real e sem transacoes (nao drena a fila). */
     private PBFTBlock conflictingProposalBlock(PBFTBlock parent, PBFTBlock real) {
         if (peerBlockchainNode.getSimulator().getDemandSource() == null) {
             return BlockFactory.samplePBFTBlockWithTx(peerBlockchainNode.getSimulator(),
