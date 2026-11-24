@@ -29,7 +29,35 @@ def feita(dir_celula):
     return (Path(dir_celula) / ".ok").exists()
 
 
-def rodar_celula(cel, argv, dir_celula, timeout_s, raiz, runner=subprocess.run):
+class _Resultado:
+    def __init__(self, returncode, stdout, stderr):
+        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+
+
+def rodar_com_arvore(argv, cwd=None, capture_output=True, text=True, timeout=None):
+    """Como subprocess.run com timeout, mas no timeout MATA A ARVORE de processos (Windows: taskkill /T /F; POSIX: grupo). O subprocess.run
+    puro mata so o processo filho direto; um neto que herdou os pipes segue rodando e a espera pelo EOF trava (achado no E1: um TIMEOUT de
+    3600 s virou 19092 s de parede e deixou um JVM orfao)."""
+    import os
+    kw = {"start_new_session": True} if os.name != "nt" else {}
+    p = subprocess.Popen(argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=text, **kw)
+    try:
+        out, err = p.communicate(timeout=timeout)
+        return _Resultado(p.returncode, out, err)
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+        else:
+            import signal
+            os.killpg(p.pid, signal.SIGKILL)
+        try:
+            p.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            p.kill()
+        raise subprocess.TimeoutExpired(argv, timeout)
+
+
+def rodar_celula(cel, argv, dir_celula, timeout_s, raiz, runner=rodar_com_arvore):
     """Roda uma celula (ate TENTATIVAS vezes); devolve a lista de registros do manifesto."""
     regs = []
     for tentativa in range(1, TENTATIVAS + 1):
