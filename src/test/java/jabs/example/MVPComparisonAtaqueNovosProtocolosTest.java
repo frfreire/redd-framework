@@ -265,4 +265,28 @@ class MVPComparisonAtaqueNovosProtocolosTest {
         assertThrows(IllegalArgumentException.class, () -> sc.setByzantineConfig(null));
         assertEquals(0, 0);
     }
+
+    /**
+     * Emenda 3 do pre-registro: HotStuff com lider STABLE e lider bizantino equivocador trava (0 blocos); como no PBFT isso e
+     * RESULTADO (deadlock declarado), nao aborto. Semente 6000000, n=16, f=2: o trial 8 trava (o mesmo do E2 real, seed 6016008).
+     */
+    @Test
+    void hotStuffComLiderBizantinoTravaEIstoEResultado(@TempDir Path tmp) throws Exception {
+        MVPComparison.main(new String[] {"--protocols=HOTSTUFF", "--validators=16", "--trials=9", "--duration=20", "--seed=6000000",
+                "--n-semantics=nodes", "--hs-view-timeout=0.3279", "--hs-max-future-view-horizon=1000", "--hs-batch-size=100",
+                "--hs-tx-size=512", "--hs-individual-signature-size=64", "--hs-aggregated-signature-size=96",
+                "--hs-aggregated-share-size=96", "--hs-message-overhead=10", "--hs-signature-mode=INDIVIDUAL",
+                "--hs-leader-policy=STABLE", "--hs-voter-encoding=BITMAP", "--attack=EQUIVOCATION", "--byzantine-count=2",
+                "--output=" + tmp.resolve("o"), "--csv-out=" + tmp.resolve("o/r.csv")});
+        List<String> dl = Files.readAllLines(tmp.resolve("o/r-deadlock.csv"));
+        assertEquals("Protocol;n;trials;trialsDeadlock;trialsMedidos", dl.get(0));
+        assertEquals("HOTSTUFF;16;9;1;8", dl.get(1));
+        try (java.util.stream.Stream<Path> s = Files.walk(tmp.resolve("o"))) {
+            List<String> flags = s.map(p -> p.getFileName().toString()).filter(n -> n.endsWith("-travado.flag")).sorted().toList();
+            assertEquals(List.of("hotstuff-16v-t8-travado.flag"), flags);
+        }
+        // fora do deadlock, o 0 blocos sem ataque continua a falhar alto
+        assertTrue(MVPComparison.deadlockEhResultado("hotstuff") && MVPComparison.deadlockEhResultado(" PBFT ")
+                && !MVPComparison.deadlockEhResultado("TENDERMINT"));
+    }
 }

@@ -123,7 +123,7 @@ class Deadlock(unittest.TestCase):
             self.assertEqual(len(ps), 1)
             self.assertIn("deadlock", ps[0])
             for c in cs:
-                if c["protocolo"] == "pbft" and c["phi"] > 0:
+                if c["protocolo"] in ("pbft", "hotstuff") and c["phi"] > 0:
                     (Path(d) / c["id"] / "r-deadlock.csv").write_text("Protocol;n;trials;trialsDeadlock;trialsMedidos" + chr(10) + "PBFT;16;9;1;8" + chr(10))
                     (Path(d) / c["id"] / "p-4v-t0-travado.flag").write_text("travado")
             # com o arquivo: sem problema, e as colunas aparecem no consolidado
@@ -143,7 +143,7 @@ class Travado(unittest.TestCase):
             for c in cs:
                 celula_falsa(d, c, trials=3)
             for c in cs:
-                if c["protocolo"] == "pbft" and c["phi"] > 0:
+                if c["protocolo"] in ("pbft", "hotstuff") and c["phi"] > 0:
                     (Path(d) / c["id"] / "r-deadlock.csv").write_text("Protocol;n;trials;trialsDeadlock;trialsMedidos" + chr(10) + "PBFT;16;3;1;2" + chr(10))
                     if c["id"] != pbft["id"]:
                         (Path(d) / c["id"] / "p-4v-t1-travado.flag").write_text("travado")
@@ -168,7 +168,7 @@ class Consistencia(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             for c in cs:
                 celula_falsa(d, c, trials=3)
-                if c["protocolo"] == "pbft" and c["phi"] > 0:
+                if c["protocolo"] in ("pbft", "hotstuff") and c["phi"] > 0:
                     (Path(d) / c["id"] / "r-deadlock.csv").write_text("Protocol;n;trials;trialsDeadlock;trialsMedidos" + chr(10) + "PBFT;16;3;1;2" + chr(10))
                     (Path(d) / c["id"] / "p-4v-t1-travado.flag").write_text("travado")
             self.assertEqual(checar.checar(d, "e2", e), [])
