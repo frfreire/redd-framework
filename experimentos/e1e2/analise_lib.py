@@ -54,9 +54,10 @@ def r_necessario(x, eps=0.05, alpha=0.05):
 def holm(p):
     """Ajuste de Holm (passo descendente) dos p-valores; devolve na ordem original."""
     p = np.asarray(p, float)
-    o = np.argsort(p)
-    m = len(p)
-    aj = np.empty(m)
+    aj = np.full(len(p), np.nan)  # p indefinido (NaN) continua indefinido: nao entra na contagem nem herda o maximo acumulado
+    ok = np.where(np.isfinite(p))[0]
+    o = ok[np.argsort(p[ok], kind="stable")]
+    m = len(o)
     maxi = 0.0
     for k, i in enumerate(o):
         maxi = max(maxi, (m - k) * p[i])
@@ -106,7 +107,7 @@ def _termos(fatores, ordem):
 def anova_fatorial(y, fatores, ordem=2):
     """ANOVA fatorial com termos ate `ordem`. Soma de quadrados MARGINAL (cada termo contra o modelo cheio, tipo III em desenho
     balanceado coincide com o sequencial). Para cada termo: gl, SS, F classico, p, F de Wald com covariancia HC3, p_HC3 e omega^2
-    parcial = (SS - gl*MSE) / (SS_total + MSE). Devolve dict termo -> dict e o MSE."""
+    (sobre a variancia TOTAL, nao a parcial) = (SS - gl*MSE) / (SS_total + MSE). Devolve dict termo -> dict e o MSE."""
     y = np.asarray(y, float)
     n = len(y)
     termos = _termos(fatores, ordem)
@@ -166,6 +167,9 @@ def games_howell(grupos):
     for a, b in itertools.combinations(nomes, 2):
         xa, xb = np.asarray(grupos[a], float), np.asarray(grupos[b], float)
         va, vb = xa.var(ddof=1) / len(xa), xb.var(ddof=1) / len(xb)
+        if va + vb == 0:  # as duas variancias nulas: o teste nao esta definido (nunca um p numerico inventado)
+            res.append((a, b, float(xa.mean() - xb.mean()), float("nan")))
+            continue
         se = math.sqrt(va + vb)
         gl = (va + vb) ** 2 / (va ** 2 / (len(xa) - 1) + vb ** 2 / (len(xb) - 1))
         q = abs(xa.mean() - xb.mean()) / (se / math.sqrt(2))

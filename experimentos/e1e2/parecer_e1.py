@@ -59,7 +59,7 @@ def main(argv=None):
                esperadas, len(linhas), dict(Counter(l["protocolo"] for l in linhas))),
            "- Trials travados (deadlock): 0 (E1 não tem ataque).", ""]
     out += ["## 2. ANOVA fatorial (Box-Cox, F de HC3, Holm; até 2ª ordem)", "",
-            "ω² = tamanho do efeito (parcial). `p_Holm` ajustado entre todos os termos da métrica. **Efeito grande não é conclusão**: é decomposição de variância.", ""]
+            "ω² = tamanho do efeito sobre a variância total (não é o ω² parcial). `p_Holm` ajustado entre todos os termos da métrica. **Efeito grande não é conclusão**: é decomposição de variância.", ""]
     for m, v in rel["metricas"].items():
         if "efeitos" not in v:
             out.append("- **%s:** %s" % (m, v))

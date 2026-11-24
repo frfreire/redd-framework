@@ -124,9 +124,10 @@ def piloto(raiz, params):
 
 
 FATORES = ["protocolo", "n", "mult", "regime", "W"]
+FATORES_DA_BATERIA = {"e1": FATORES, "validacao": ["protocolo", "n", "mult"], "e2": ["protocolo", "phi", "regime"]}  # so os que variam
 
 
-def dataset(raiz, bateria, params, corte=None):
+def dataset(raiz, bateria, params, corte=None, excluidas=None):
     """Uma linha por (celula, replicacao): fatores e metricas por replicacao APOS o corte do transiente.
     `corte` = {protocolo: t0_s} da ANALISE (parametros-analise-emenda2.yaml); ausente = o t0 usado na simulacao (params).
     Tb = latencia media dos blocos finalizados em t >= t0; Cb = tracafego medio por bloco (MB); ConfRate: PBFT, HotStuff e Tendermint
@@ -149,6 +150,8 @@ def dataset(raiz, bateria, params, corte=None):
             tf, lat, cb, tam = ler_blocos(d / (pref + ".csv"))
             pos = tf >= t0
             if pos.sum() < 1:
+                if excluidas is not None:  # nenhum bloco finalizado apos o corte: fora da analise, mas DECLARADA (nao e deadlock)
+                    excluidas.append({"celula": cel["id"], "rep": pref, "protocolo": cel["protocolo"], "phi": cel["phi"]})
                 continue
             dem = list(csv.DictReader([x for x in pdem.read_text(encoding="utf-8").splitlines() if x and not x.startswith("#")]))[0]
             conf = float(dem["ConfRate_tx_per_s"])
@@ -170,7 +173,7 @@ def resultados(raiz, bateria, params, corte=None, ordem=2):
     """Analise mecanica: ANOVA fatorial (Box-Cox, HC3), omega2, ART e Holm por metrica; sem veredito."""
     linhas, ausentes = dataset(raiz, bateria, params, corte)
     saida = {"bateria": bateria, "corte_transiente_analise_s": corte, "replicacoes_analisadas": len(linhas), "celulas_ausentes": ausentes, "metricas": {}}
-    fat = {f: np.array([str(l[f]) for l in linhas]) for f in FATORES}
+    fat = {f: np.array([str(l[f]) for l in linhas]) for f in FATORES_DA_BATERIA[bateria]}
     for metrica in ("Tb", "Cb", "ConfRate"):
         y = np.array([l[metrica] for l in linhas], float)
         ok = y > 0
@@ -197,7 +200,7 @@ def main(argv=None):
     p.add_argument("--saida", required=True)
     r = sub.add_parser("resultados")
     r.add_argument("--raiz", required=True)
-    r.add_argument("--bateria", required=True, choices=["e1", "e2"])
+    r.add_argument("--bateria", required=True, choices=["e1", "e2", "validacao"])
     r.add_argument("--params", required=True)
     r.add_argument("--saida", required=True)
     r.add_argument("--corte", default=None, help="YAML com corte_transiente_analise_s por protocolo (parametros-analise-emenda2.yaml)")
