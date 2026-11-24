@@ -37,8 +37,7 @@ def sha(p):
 
 
 def git(*a):
-    return subprocess.run(["git", "-C", str(RAIZ), *a], capture_output=True, text=True, check=True).stdout.rstrip("
-")
+    return subprocess.run(["git", "-C", str(RAIZ), *a], capture_output=True, text=True, check=True).stdout.rstrip(chr(10))
 
 
 def main():
