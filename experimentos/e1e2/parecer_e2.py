@@ -74,6 +74,7 @@ def main(argv=None):
             fmt(float(np.mean(conf)), 2) if conf else "NAO_MEDIDO", "%.1f%%" % (100.0 * nao_conf / tomadas) if tomadas else "NAO_MEDIDO"))
     out += ["", "## Declarações", "",
             "- **HotStuff com φ > 0 não foi medido** (4 células): trial sem blocos sob equivocação aborta o instrumento (a regra '0 blocos é resultado' vale só ao PBFT). Estender exige emenda do pré-registro.",
+            "- **EMENDA 1 (24/11/2026, `PREREGISTRO-emenda-1.md`):** as 4 células `pbft` com φ>0 foram **refeitas** com o instrumento corrigido (o COMMIT equivocado drenava a fila de demanda: 39% de blocos vazios e ConfRate 14,9 tx/s no resultado antigo, **arquivado e descartado**). Depois da correção o PBFT sob equivocação de não-líderes fica ~igual ao baseline em ConfRate; o efeito grande restante é o travamento por líder bizantino (≈ f/n).",
             "- **PBFT:** a coluna trials mostra medidos/travados (deadlock do primário bizantino sem troca de visão) — é resultado, não falha.",
             "- **Casper e Parlia:** a equivocação quase não tem efeito mensurável (o algoritmo neutraliza o voto duplo por contagem de votante); Parlia φ=0,30 = f=2 de 5 validadores (φ efetivo 0,4, além da faixa BFT).",
             "- **Tt sob ataque é censurado à direita** (tx de bloco abandonado não volta à fila): a coluna 'tx tiradas e não confirmadas' mede a ordem do viés.",
