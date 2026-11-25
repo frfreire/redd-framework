@@ -25,8 +25,10 @@ class Grade(unittest.TestCase):
     def test_contagens_e_sementes_disjuntas(self):
         self.assertEqual({b: len(grade.celulas(b, ENT)) for b in ("sensibilidade", "cv2", "reforco")},
                          {"sensibilidade": 26, "cv2": 42, "reforco": 96})
-        bases = list(grade.SEMENTE_BASE.values())
+        bases = [v for k, v in grade.SEMENTE_BASE.items() if k not in ("e1t", "cv2t")]  # e1t = e1 de proposito (pareado, emenda 6)
         self.assertEqual(len(bases), len(set(bases)))
+        self.assertEqual(grade.SEMENTE_BASE["e1t"], grade.SEMENTE_BASE["e1"])
+        self.assertEqual(grade.SEMENTE_BASE["cv2t"], grade.SEMENTE_BASE["cv2"])  # pareado (emenda 7)
 
     def test_ids_unicos_e_variantes_certas(self):
         ids = [c["id"] for c in grade.celulas("sensibilidade", ENT)]

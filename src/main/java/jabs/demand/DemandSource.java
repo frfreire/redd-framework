@@ -20,7 +20,8 @@ import java.util.function.IntFunction;
  * (finalizacao - chegada) inclui a espera na fila. Sem esta classe ligada ao {@link Simulator}, nada muda.
  *
  * <p>Desvios declarados do ADR-0013 (decisao 2): a fila e global (nao por no) e nao ha trafego de difusao de
- * transacoes; o ritmo dos blocos e o do protocolo (nao ha fechamento por tempo T); transacoes tiradas para um bloco
+ * transacoes; o ritmo dos blocos e o do protocolo (SEM T por padrao; com {@link #setCloseTime} ha fechamento de lote por
+ * tempo, ver abaixo); transacoes tiradas para um bloco
  * que nao finaliza (equivocacao, troca de visao) NAO voltam a fila. O Tt, portanto, e censurado a direita: nao conta as
  * que ficam na fila no fim da corrida nem as de bloco abandonado (sob ataque isso infla ou deforma o Tt; declarar nos resultados).
  *
@@ -42,6 +43,13 @@ public final class DemandSource<T extends Tx<T>> {
     private long generated = 0;
     private long taken = 0;
     private boolean started = false;
+    // Fechamento de lote por TEMPO T (emenda 5): 0 = desligado (comportamento de sempre, nenhum evento a mais). Ligado, as chegadas
+    // vao para o lote ABERTO; o lote fecha ao atingir L tx ou T segundos apos a 1a tx dele (semantica do BatchTimeout do orderer do
+    // Fabric), e as tx do lote fechado passam para `queue` (a fila PRONTA, de onde o proponente tira). O proponente nunca espera:
+    // sem lote pronto ele propoe bloco vazio, como ja ocorre sem T. Nao consome aleatoriedade.
+    private double closeTime = 0.0;
+    private final java.util.ArrayList<T> open = new java.util.ArrayList<>();
+    private long batchToken = 0;
 
     private DemandSource(Simulator simulator, IntFunction<T> txFactory, int batchMax, Random rng,
                          double lambda1, double lambda2, double sigma1, double sigma2, int initialState) {
@@ -106,6 +114,21 @@ public final class DemandSource<T extends Tx<T>> {
         return state == 1;
     }
 
+    /** Liga o fechamento de lote por tempo T (s, > 0). Deve ser chamado ANTES de {@link #start()}; 0 desliga. */
+    public void setCloseTime(double seconds) {
+        if (started) {
+            throw new IllegalStateException("setCloseTime depois de start()");
+        }
+        if (!(seconds >= 0.0) || Double.isInfinite(seconds)) {
+            throw new IllegalArgumentException("closeTime deve ser finito e >= 0: " + seconds);
+        }
+        this.closeTime = seconds;
+    }
+
+    public double getCloseTime() {
+        return closeTime;
+    }
+
     /** Liga a fonte ao simulador e agenda a primeira chegada. Idempotente nao: chamar duas vezes e erro. */
     public void start() {
         if (started) {
@@ -147,9 +170,40 @@ public final class DemandSource<T extends Tx<T>> {
         public void execute() {
             T tx = txFactory.apply(0);
             tx.setArrivalTime(simulator.getSimulationTime()); // o Tt do logger = finalizacao - chegada (inclui a fila)
-            queue.addLast(tx);
             generated++;
+            if (closeTime > 0.0) {
+                open.add(tx);
+                if (open.size() == 1) { // 1a tx do lote: arma o relogio de T
+                    simulator.putEvent(new Cut(++batchToken), closeTime);
+                }
+                if (open.size() >= batchMax) {
+                    cutNow();
+                }
+            } else {
+                queue.addLast(tx);
+            }
             scheduleNext();
+        }
+    }
+
+    private void cutNow() {
+        queue.addAll(open);
+        open.clear();
+        batchToken++; // invalida o corte por tempo ainda agendado
+    }
+
+    private final class Cut implements Event {
+        private final long token;
+
+        Cut(long token) {
+            this.token = token;
+        }
+
+        @Override
+        public void execute() {
+            if (token == batchToken && !open.isEmpty()) {
+                cutNow();
+            }
         }
     }
 
@@ -168,8 +222,9 @@ public final class DemandSource<T extends Tx<T>> {
         return batchMax;
     }
 
+    /** Tx ainda nao tiradas: prontas + lote aberto (com T desligado, so a fila). */
     public int pending() {
-        return queue.size();
+        return queue.size() + open.size();
     }
 
     public long getGenerated() {
