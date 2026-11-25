@@ -201,7 +201,7 @@ def reforco(raiz, params, corte):
     return out
 
 
-def relatorio(raiz_e1, raiz_cv2, raiz_val, corte, params, entrada, raiz_ref=None):
+def relatorio(raiz_e1, raiz_cv2, raiz_val, corte, params, entrada, raiz_ref=None, raiz_e1t=None, raiz_cv2t=None):
     e1, aus1 = analisar.dataset(raiz_e1, "e1", params, corte)
     val, ausv = analisar.dataset(raiz_val, "validacao", params, corte)
     # CV1a (Poisson, 100 lambda_B) usa tambem os n = 256, 400, 800 da validacao
@@ -214,6 +214,19 @@ def relatorio(raiz_e1, raiz_cv2, raiz_val, corte, params, entrada, raiz_ref=None
         rel["CV2_fronteira_Ltx_p95"] = fronteira_observada(cv2, "Ltx_p95", lim["L_max_s"], BFT)
     else:
         rel["CV2_fronteira_Ltx_p95"] = "NAO_MEDIDO (bateria cv2 nao executada)"
+    if raiz_e1t and raiz_cv2t and Path(raiz_e1t).exists() and Path(raiz_cv2t).exists():
+        # com T (emenda 7): E1T cobre n = 4..128 (r = 29) e cv2t n = 256, 400, 800 (r = 10); sem T: cv2 (r = 10)
+        e1t, a1 = analisar.dataset(raiz_e1t, "e1t", params, corte)
+        c2t, a2 = analisar.dataset(raiz_cv2t, "cv2t", params, corte)
+        sem = rel_sem_t = None
+        if raiz_cv2 and Path(raiz_cv2).exists():
+            sem, _ = analisar.dataset(raiz_cv2, "cv2", params, corte)
+        rel["com_T"] = {"ausentes": a1 + a2,
+                        "CV2_fronteira_Ltx_p95_com_T": fronteira_observada(e1t + c2t, "Ltx_p95", lim["L_max_s"], BFT),
+                        "Ltx_p95_mediana_sem_T_vs_com_T": {
+                            "%s|d%d|n%d" % (p, m, n): {"sem_T": float(np.median([l["Ltx_p95"] for l in sem if l["protocolo"] == p and l["mult"] == m and l["n"] == n and l["Ltx_p95"] is not None] or [np.nan])) if sem else None,
+                                                       "com_T": float(np.median([l["Ltx_p95"] for l in c2t if l["protocolo"] == p and l["mult"] == m and l["n"] == n and l["Ltx_p95"] is not None] or [np.nan]))}
+                            for p in BFT for m in (10, 100) for n in (256, 400, 800)}}
     if raiz_ref and Path(raiz_ref).exists():
         rel["reforco_casper_parlia"] = reforco(raiz_ref, params, corte)
     return rel
@@ -250,6 +263,18 @@ def renderizar(rel):
             else:
                 L.append("| %s | %s | %s |" % (k, ", ".join("%s: %.3g" % (n, x) for n, x in v["mediana_por_n"].items()),
                                                ", ".join("%s%s" % (v["n_max_observado"][lim], "+" if v["n_max_observado"][lim + "_censurado"] else "") for lim in [x for x in v["n_max_observado"] if not x.endswith("_censurado")])))
+    if "com_T" in rel:
+        L += ["", "## Com T = 2 s (emenda 7): fronteira n_max OBSERVADA do L_tx p95, n = 4..800 (E1T r = 29 para n <= 128; cv2t r = 10 para n >= 256); L_max = 2 / 5 / 10 s", "",
+              "Celulas ausentes: %s" % (rel["com_T"]["ausentes"] or "nenhuma"), "", "| protocolo|demanda | mediana por n | n_max observado |", "|---|---|---|"]
+        for k, v in rel["com_T"]["CV2_fronteira_Ltx_p95_com_T"].items():
+            if isinstance(v, str):
+                L.append("| %s | %s | |" % (k, v))
+            else:
+                L.append("| %s | %s | %s |" % (k, ", ".join("%s: %.3g" % (n, x) for n, x in v["mediana_por_n"].items()),
+                                               ", ".join("%s%s" % (v["n_max_observado"][lim], "+" if v["n_max_observado"][lim + "_censurado"] else "") for lim in [x for x in v["n_max_observado"] if not x.endswith("_censurado")])))
+        L += ["", "### L_tx p95 (s), mediana: sem T (cv2) contra com T (cv2t), mesmas sementes", "", "| protocolo|demanda|n | sem T | com T |", "|---|---|---|"]
+        for k, v in rel["com_T"]["Ltx_p95_mediana_sem_T_vs_com_T"].items():
+            L.append("| %s | %s | %s |" % (k, "NAO_MEDIDO" if v["sem_T"] is None or v["sem_T"] != v["sem_T"] else "%.3g" % v["sem_T"], "NAO_MEDIDO" if v["com_T"] != v["com_T"] else "%.3g" % v["com_T"]))
     if "reforco_casper_parlia" in rel:
         L += ["", "## Reforco de r (Casper e Parlia, r = 500): r necessario (precisao 5%) e fim do transiente por Welch", ""]
         for p, v in rel["reforco_casper_parlia"].items():
@@ -265,6 +290,8 @@ def main(argv=None):
     ap.add_argument("--raiz-e1", required=True)
     ap.add_argument("--raiz-cv2", default=None)
     ap.add_argument("--raiz-val", required=True)
+    ap.add_argument("--raiz-e1t", default=None, help="E1 com T (n = 4..128)")
+    ap.add_argument("--raiz-cv2t", default=None, help="cv2 com T (n = 256, 400, 800)")
     ap.add_argument("--raiz-ref", default=None, help="bateria reforco (Casper e Parlia com r grande)")
     ap.add_argument("--corte", required=True)
     ap.add_argument("--saida", required=True)
@@ -273,7 +300,7 @@ def main(argv=None):
     entrada = grade.carregar_entrada()
     params = yaml.safe_load(open(AQUI / "parametros-calibrados.yaml", encoding="utf-8"))
     corte = yaml.safe_load(open(a.corte, encoding="utf-8"))["corte_transiente_analise_s"]
-    rel = relatorio(a.raiz_e1, a.raiz_cv2, a.raiz_val, corte, params, entrada, a.raiz_ref)
+    rel = relatorio(a.raiz_e1, a.raiz_cv2, a.raiz_val, corte, params, entrada, a.raiz_ref, a.raiz_e1t, a.raiz_cv2t)
     Path(a.saida).write_text(json.dumps(rel, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
     Path(a.saida).with_suffix(".md").write_text(renderizar(rel), encoding="utf-8")
     print("analise CV escrita em", a.saida)

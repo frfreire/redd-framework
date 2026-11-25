@@ -16,7 +16,7 @@ import java.util.Map;
  */
 public final class DemandFlags {
     public static final String[] FLAGS = {"demand-regime", "demand-rate-tps", "demand-batch-max", "demand-tx-bytes",
-            "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t", "demand-tx-gas"};
+            "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t", "demand-tx-gas", "demand-close-time-s"};
 
     private final boolean mmpp;
     private final double rate;
@@ -28,10 +28,12 @@ public final class DemandFlags {
     private final double t0;
     private final double satT;
     private final long txGas;
+    private final double closeTime; // 0 = sem fechamento por tempo
 
     private DemandFlags(boolean mmpp, double rate, int batchMax, int txBytes, double eta, double windowS, double periodS,
-                        double t0, double satT, long txGas) {
+                        double t0, double satT, long txGas, double closeTime) {
         this.txGas = txGas;
+        this.closeTime = closeTime;
         this.t0 = t0;
         this.satT = satT;
         this.mmpp = mmpp;
@@ -103,7 +105,14 @@ public final class DemandFlags {
         if (!(t0 >= 0) || Double.isInfinite(t0) || !(satT > 0) || Double.isInfinite(satT)) {
             throw new IllegalArgumentException("--demand-t0 >= 0 e --demand-sat-t > 0 (finitos)");
         }
-        return new DemandFlags(mmpp, rate, batch, txBytes, eta, w, per, t0, satT, gas);
+        double close = 0.0;
+        if (cli.containsKey("demand-close-time-s")) {
+            close = dbl(cli, "demand-close-time-s");
+            if (!(close > 0) || Double.isInfinite(close)) {
+                throw new IllegalArgumentException("--demand-close-time-s deve ser finito e > 0: " + cli.get("demand-close-time-s"));
+            }
+        }
+        return new DemandFlags(mmpp, rate, batch, txBytes, eta, w, per, t0, satT, gas, close);
     }
 
     /**
@@ -147,6 +156,9 @@ public final class DemandFlags {
                 break;
             default:
                 throw new IllegalArgumentException("demanda nao suporta " + protocol);
+        }
+        if (closeTime > 0) {
+            src.setCloseTime(closeTime);
         }
         src.start();
         return src;

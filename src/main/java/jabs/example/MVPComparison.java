@@ -282,7 +282,7 @@ public class MVPComparison {
             "hs-individual-signature-size", "hs-aggregated-signature-size", "hs-aggregated-share-size",
             "hs-message-overhead", "hs-signature-mode", "hs-leader-policy", "hs-voter-encoding",
             "attack", "byzantine-count", "allow-fixture-mismatch", "allow-beyond-bft-threshold",
-            "demand-regime", "demand-rate-tps", "demand-batch-max", "demand-tx-bytes", "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t", "demand-tx-gas"};
+            "demand-regime", "demand-rate-tps", "demand-batch-max", "demand-tx-bytes", "demand-mmpp-eta", "demand-window-s", "demand-period-s", "demand-t0", "demand-sat-t", "demand-tx-gas", "demand-close-time-s"};
 
     /** ADR-0012: registro de carga do enlace ligado? Primitivos: o caminho desligado nao carrega classe nova. */
     private static boolean loadRecordOn = false;
