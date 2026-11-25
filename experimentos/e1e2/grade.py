@@ -26,7 +26,7 @@ PROTOCOLO_MVP = {"pbft": "PBFT", "tendermint": "TENDERMINT", "hotstuff": "HOTSTU
 # protocolos que o MVPComparison ataca (isAttackCapable): os cinco do estudo (PBFT puro, Casper e Parlia desde o E2).
 ATAQUE_SUPORTADO = {"pbft", "tendermint", "hotstuff", "pos_casper", "posa_parlia"}
 # faixas de semente-base (runSeed = base + n*1000 + trial): disjuntas entre si e das validacoes anteriores (< 1_000_000)
-SEMENTE_BASE = {"piloto": 4_000_000, "e1": 5_000_000, "e2": 6_000_000, "validacao": 7_000_000, "sensibilidade": 8_000_000, "cv2": 9_000_000, "reforco": 10_000_000, "fabric_cmp": 12_000_000, "e1t": 5_000_000}  # e1t = e1 DE PROPOSITO (pareado)
+SEMENTE_BASE = {"piloto": 4_000_000, "e1": 5_000_000, "e2": 6_000_000, "validacao": 7_000_000, "sensibilidade": 8_000_000, "cv2": 9_000_000, "reforco": 10_000_000, "fabric_cmp": 12_000_000, "e1t": 5_000_000, "cv2t": 9_000_000}  # e1t = e1 e cv2t = cv2 DE PROPOSITO (pareados)
 VALIDACAO_PROTOCOLOS = ["pbft", "tendermint", "hotstuff"]   # emenda 3
 SENS_N_HS, SENS_MULT = [16, 64, 128], [10, 100]            # emenda 4: HotStuff ROTATING e AGGREGATED
 SENS_VARIANTES_BFT = [("L10", {"L": 10}), ("L500", {"L": 500}), ("tx4698", {"tx_B": 4698}), ("tx7031", {"tx_B": 7031})]  # entrada: L e tx_B
@@ -93,6 +93,12 @@ def celulas(bateria, entrada=None):
             out.append({"id": _id("e1t", proto, "n%d" % n, "d%d" % mult, regime, w), "bateria": "e1t", "protocolo": proto,
                         "n": n, "mult": mult, "regime": regime, "W": w, "phi": 0.0,
                         "T": float(a["fechamento_bloco"]["tempo_max_s"])})
+    elif bateria == "cv2t":
+        # EMENDA 7: os pontos fora da faixa (n = 256, 400, 800) do cv2 com T = 2 s; MESMAS sementes do cv2 (pareado); n <= 128 ja esta no e1t
+        for proto, n, mult in itertools.product(VALIDACAO_PROTOCOLOS, b["pontos_de_validacao_n"], CV2_MULT):
+            out.append({"id": _id("cv2t", proto, "n%d" % n, "d%d" % mult, "poisson", "institucional"), "bateria": "cv2t", "protocolo": proto,
+                        "n": n, "mult": mult, "regime": "poisson", "W": "institucional", "phi": 0.0,
+                        "T": float(a["fechamento_bloco"]["tempo_max_s"])})
     elif bateria == "fabric_cmp":
         # EMENDA 5: o simulador com os parametros do orderer do Fabric (configtx: BatchSize 10, BatchTimeout 2 s), PBFT n = 4, com e sem T
         for mult, variante in itertools.product(FABRIC_MULT, ("T2", "T0")):
@@ -134,7 +140,7 @@ def celulas(bateria, entrada=None):
 
 
 def contagem_esperada():
-    return {"piloto": 20, "e1": 240, "e2": 30, "validacao": 18, "sensibilidade": 26, "cv2": 42, "reforco": 96, "fabric_cmp": 4, "e1t": 240}
+    return {"piloto": 20, "e1": 240, "e2": 30, "validacao": 18, "sensibilidade": 26, "cv2": 42, "reforco": 96, "fabric_cmp": 4, "e1t": 240, "cv2t": 18}
 
 
 def exigir(params, chaves, onde):
@@ -170,7 +176,7 @@ def resolver_params(params, cel):
         p["classpath_extra"] = cp.read_text().strip() if cp.exists() else "target/dependency/*"
     if cel.get("bateria") == "reforco" and "replicacoes_reforco" in params:
         p["replicacoes"] = params["replicacoes_reforco"]
-    if cel.get("bateria") in ("validacao", "cv2") and "replicacoes_validacao" in params:
+    if cel.get("bateria") in ("validacao", "cv2", "cv2t") and "replicacoes_validacao" in params:
         p["replicacoes"] = params["replicacoes_validacao"]  # emenda 3: r reduzido nos pontos de validacao (custo ~ n^2)
     chave = "%s|%d|%s" % (cel["protocolo"], cel["n"], cel["W"])
     if cel.get("variante") and chave + "|" + cel["variante"] in params.get("por_n_W", {}):
