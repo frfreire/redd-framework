@@ -81,6 +81,45 @@ Sem veredito. **Nenhum metamodelo foi escolhido.** Fronteiras = maior n da grade
 | hotstuff|d10 | 4: 0.0154, 16: 0.0884, 64: 0.481, 128: 0.856, 256: 1, 400: 1, 800: 1 | 64, 64, 128 |
 | hotstuff|d100 | 4: 0.0794, 16: 0.333, 64: 0.78, 128: 0.927, 256: 1, 400: 1, 800: 1 | 16, 16, 64 |
 
+## Com T = 2 s (emenda 7): fronteira n_max OBSERVADA do L_tx p95, n = 4..800 (E1T r = 29 para n <= 128; cv2t r = 10 para n >= 256); L_max = 2 / 5 / 10 s
+
+Celulas ausentes: nenhuma
+
+| protocolo|demanda | mediana por n | n_max observado |
+|---|---|---|
+| pbft|d1 | 4: 2.09, 16: 2.1, 64: 2.11, 128: 2.13 | None, 128+, 128+ |
+| pbft|d10 | 4: 2, 16: 2.04, 64: 2.16, 128: 2.32, 256: 2.65, 400: 3.01, 800: 51.1 | None, 400, 400 |
+| pbft|d100 | 4: 0.321, 16: 0.356, 64: 33.3, 128: 86, 256: 114, 400: 124, 800: 132 | 16, 16, 16 |
+| tendermint|d1 | 4: 2.09, 16: 2.09, 64: 2.11, 128: 2.13 | None, 128+, 128+ |
+| tendermint|d10 | 4: 1.99, 16: 2.03, 64: 2.16, 128: 2.32, 256: 2.64, 400: 3.01, 800: 32.1 | 4, 400, 400 |
+| tendermint|d100 | 4: 0.308, 16: 0.349, 64: 17.5, 128: 72.9, 256: 107, 400: 119, 800: 132 | 16, 16, 16 |
+| hotstuff|d1 | 4: 2.21, 16: 2.22, 64: 2.28, 128: 2.46 | None, 128+, 128+ |
+| hotstuff|d10 | 4: 2.1, 16: 2.15, 64: 2.35, 128: 2.76, 256: 4.11, 400: 65.4, 800: 123 | None, 256, 256 |
+| hotstuff|d100 | 4: 0.446, 16: 0.508, 64: 70.1, 128: 105, 256: 127, 400: 135, 800: 146 | 16, 16, 16 |
+
+### L_tx p95 (s), mediana: sem T (cv2) contra com T (cv2t), mesmas sementes
+
+| protocolo|demanda|n | sem T | com T |
+|---|---|---|
+| pbft|d10|n256 | 0.208 | 2.65 |
+| pbft|d10|n400 | 0.348 | 3.01 |
+| pbft|d10|n800 | 49.7 | 51.1 |
+| pbft|d100|n256 | 114 | 114 |
+| pbft|d100|n400 | 124 | 124 |
+| pbft|d100|n800 | 133 | 132 |
+| tendermint|d10|n256 | 0.217 | 2.64 |
+| tendermint|d10|n400 | 0.354 | 3.01 |
+| tendermint|d10|n800 | 31.5 | 32.1 |
+| tendermint|d100|n256 | 106 | 107 |
+| tendermint|d100|n400 | 120 | 119 |
+| tendermint|d100|n800 | 131 | 132 |
+| hotstuff|d10|n256 | 3.24 | 4.11 |
+| hotstuff|d10|n400 | 63.9 | 65.4 |
+| hotstuff|d10|n800 | 123 | 123 |
+| hotstuff|d100|n256 | 127 | 127 |
+| hotstuff|d100|n400 | 135 | 135 |
+| hotstuff|d100|n800 | 146 | 146 |
+
 ## Reforco de r (Casper e Parlia, r = 500): r necessario (precisao 5%) e fim do transiente por Welch
 
 **pos_casper** — 48 celulas, Welch confiavel em 48; corte da emenda 2 = 600 s; corte Welch maximo = 462.0054 s
