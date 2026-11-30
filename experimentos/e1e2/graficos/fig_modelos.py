@@ -6,9 +6,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 import analisar_cv as cv
+import comum
 from comum import BFT, COR, NOME, aviso_sem_dados, salvar, serie
 
-CAND = {"loglog": ("-", "log-log"), "translog": ("--", "translog"), "por_demanda": ("-.", "log-log por demanda"), "poli2_por_demanda": (":", "polinômio 2 por demanda")}
+CAND = {"loglog": ("-", "log-log"), "translog": ("--", "translog"), "por_demanda": ("-.", "log-log por demanda"), "poli2_por_demanda": (":", "polinômio de 2º grau por demanda")}
 
 
 def metamodelos(e1, val, saida):
@@ -33,19 +34,19 @@ def metamodelos(e1, val, saida):
                 ax.plot(ns, y, ls, color="gray", lw=1.1, label=rot if (r, c) == (0, 0) else None)
             so = serie(e1, p, "Tb", mult=m, regime="poisson", W="institucional")
             sv = serie(val, p, "Tb", mult=m, regime="poisson", W="institucional")
-            ax.errorbar(list(so), [so[n][0] for n in so], [so[n][1] for n in so], fmt="o", color=COR[p], label="E1 (ajuste)" if (r, c) == (0, 0) else None, capsize=2)
-            ax.errorbar(list(sv), [sv[n][0] for n in sv], [sv[n][1] for n in sv], fmt="s", mfc="white", color=COR[p], label="validação (fora da faixa)" if (r, c) == (0, 0) else None, capsize=2)
+            ax.errorbar(list(so), [so[n][0] for n in so], [so[n][1] for n in so], fmt="o", color=COR[p], label=r"ajuste ($n \leq 128$)" if (r, c) == (0, 0) else None, capsize=2)
+            ax.errorbar(list(sv), [sv[n][0] for n in sv], [sv[n][1] for n in sv], fmt="s", mfc="white", color=COR[p], label="validação" if (r, c) == (0, 0) else None, capsize=2)
             ax.axvspan(128, 800, color="k", alpha=0.04)
             ax.set_xscale("log", base=2)
             ax.set_yscale("log")
-            ax.set_title("%s, ×%d·λ_B" % (NOME[p], m), fontsize=9)
+            ax.set_title("%s, %s" % (NOME[p], comum.dem(m)), fontsize=9)
             if r == 1:
-                ax.set_xlabel("n (validadores)")
+                ax.set_xlabel(r"$n$ (validadores)")
             if c == 0:
-                ax.set_ylabel("Tb (s)")
+                ax.set_ylabel(r"$T_{\mathrm{b}}$ (s)")
     axs[0, 0].legend(fontsize=6.5)
     faixa = "MAPE na validação: %.2f a %.2f (limite descritivo 0,10)" % (min(mapes), max(mapes)) if mapes else "sem MAPE"
-    fig.suptitle("Metamodelos candidatos de Tb ajustados em n ≤ 128 e previstos em n = 256 a 800. " + faixa, fontsize=10)
+    print("  ", faixa)
     return salvar(fig, "fig10_metamodelos_tb", saida)
 
 
@@ -65,6 +66,5 @@ def omega2(json_parecer, saida, topo=7):
         ax.barh([k for k, _ in itens], [v["omega2"] for _, v in itens], color="#0072B2")
         ax.invert_yaxis()
         ax.set_title(m)
-        ax.set_xlabel("ω² (sobre a variância total)")
-    fig.suptitle("Decomposição de variância do E1 (ANOVA fatorial sobre Box-Cox; efeito grande não é conclusão)", fontsize=10)
+        ax.set_xlabel(r"$\omega^2$")
     return salvar(fig, "fig11_omega2", saida)

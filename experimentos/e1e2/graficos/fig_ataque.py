@@ -8,6 +8,8 @@ import comum
 from comum import COR, NOME, TODOS, aviso_sem_dados, ic95, linha_ic, salvar, serie
 
 PHIS = (0.0, 0.1, 0.3)
+VARIANTE = {"L10": r"$B_{\max} = 10$", "L500": r"$B_{\max} = 500$", "tx4698": r"$s_{\mathrm{tx}} = 4.698$ B",
+            "tx7031": r"$s_{\mathrm{tx}} = 7.031$ B", "rot": "líder rotativo", "agg": "assinatura agregada"}
 
 
 def travadas_por_phi(raiz_e2):
@@ -32,14 +34,14 @@ def e2_phi(e2, raiz_e2, saida):
     for p in TODOS:
         linha_ic(axs[0], serie(e2, p, "ConfRate", por="phi", regime="poisson"), p)
         linha_ic(axs[1], serie(e2, p, "Tb", por="phi", regime="poisson"), p)
-    axs[0].set_ylabel("ConfRate (tx/s)")
-    axs[1].set_ylabel("Tb (s)")
+    axs[0].set_ylabel("taxa de confirmação (tx/s)")
+    axs[1].set_ylabel(r"$T_{\mathrm{b}}$ (s)")
     axs[1].set_yscale("log")
     for ax in axs[:2]:
-        ax.set_xticks(PHIS)
-        ax.set_xlabel("φ (fração de validadores bizantinos)")
-    axs[0].set_title("Vazão (só réplicas que finalizaram)")
-    axs[1].set_title("Tb (idem)")
+        ax.set_xticks(PHIS, ["0", "0,10", "0,30"])
+        ax.set_xlabel(r"$\phi$")
+    axs[0].set_title("(a)")
+    axs[1].set_title("(b)")
     axs[0].legend(fontsize=7)
     tr = travadas_por_phi(raiz_e2) if raiz_e2 and Path(raiz_e2).exists() else {}
     w = 0.16
@@ -47,11 +49,10 @@ def e2_phi(e2, raiz_e2, saida):
         v = [tr.get((p, ph), (0, 0)) for ph in PHIS]
         axs[2].bar(np.arange(3) + (i - 2) * w, [t / n if n else np.nan for t, n in v], w, color=COR[p], label=NOME[p])
     axs[2].set_xticks(range(3), ["0", "0,10", "0,30"])
-    axs[2].set_xlabel("φ")
-    axs[2].set_ylabel("fração de trials travados")
-    axs[2].set_title("Deadlock (líder fixo bizantino)")
+    axs[2].set_xlabel(r"$\phi$")
+    axs[2].set_ylabel("fração de replicações travadas")
+    axs[2].set_title("(c)")
     axs[2].legend(fontsize=7, ncol=2)
-    fig.suptitle("E2: equivocação em n = 16, ×10·λ_B. Travamento = artefato do modelo (sem rotação de líder), não robustez do protocolo real.", fontsize=9)
     return salvar(fig, "fig08_e2_phi", saida)
 
 
@@ -70,20 +71,19 @@ def sensibilidades(sens, e1, saida):
         mb, ms = ic95([l["Tb"] for l in b])[0], ic95([l["Tb"] for l in s])[0]
         cb, cs = ic95([l["ConfRate"] for l in b])[0], ic95([l["ConfRate"] for l in s])[0]
         if mb and cb:
-            rotulos.append("%s %s n=%d ×%d" % (var, NOME[p], n, m))
+            rotulos.append(r"%s: %s, $n = %d$, $\bar{\lambda} = %d\,\lambda_{\mathrm{B}}$" % (VARIANTE[var], NOME[p], n, m))
             tb.append(ms / mb)
             cr.append(cs / cb)
     if not rotulos:
         return aviso_sem_dados("fig09_sensibilidades", "nenhuma celula pareavel")
     y = np.arange(len(rotulos))
     fig, ax = plt.subplots(figsize=(8.5, 0.28 * len(rotulos) + 1.4))
-    ax.barh(y - 0.2, tb, 0.38, color="#0072B2", label="Tb variante / base")
-    ax.barh(y + 0.2, cr, 0.38, color="#D55E00", label="ConfRate variante / base")
+    ax.barh(y - 0.2, tb, 0.38, color="#0072B2", label=r"$T_{\mathrm{b}}$")
+    ax.barh(y + 0.2, cr, 0.38, color="#D55E00", label="taxa de confirmação")
     ax.axvline(1.0, color="k", lw=0.8)
     ax.set_xscale("log")
     ax.set_yticks(y, rotulos, fontsize=7)
     ax.invert_yaxis()
-    ax.set_xlabel("razão (1 = igual ao caso base do E1)")
+    ax.set_xlabel("razão entre a variante e o caso base")
     ax.legend(fontsize=7)
-    ax.set_title("Sensibilidades (Poisson, institucional; sementes diferentes do E1)")
     return salvar(fig, "fig09_sensibilidades", saida)

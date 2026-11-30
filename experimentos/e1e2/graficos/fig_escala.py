@@ -2,7 +2,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from comum import COR, NOME, NS_E1, TODOS, aviso_sem_dados, eixo_n, linha_ic, params, salvar, serie
+from comum import COR, NOME, NS_E1, TODOS, aviso_sem_dados, dem, eixo_n, linha_ic, params, salvar, serie
 
 MULTS = (1, 10, 100)
 
@@ -19,29 +19,28 @@ def _paineis(linhas, metrica, rotulo_y, titulo, nome, saida, fmt_oferta=False, f
             ax.annotate("carga oferecida", (NS_E1[0], m * lam), textcoords="offset points", xytext=(2, 3), fontsize=7)
         ax.set_yscale("log")
         eixo_n(ax, NS_E1)
-        ax.set_title("demanda ×%d·λ_B" % m)
+        ax.set_title(dem(m))
     axs[0].set_ylabel(rotulo_y)
     axs[0].legend(fontsize=7, ncol=1)
-    fig.suptitle(titulo + " (Poisson, enlace institucional; média ± IC 95% entre réplicas)", fontsize=10)
     return salvar(fig, nome, saida)
 
 
 def tb_vs_n(e1, saida):
     if not e1:
         return aviso_sem_dados("fig01_tb_vs_n", "sem E1")
-    return _paineis(e1, "Tb", "Tb: latência de finalização do bloco (s)", "Tb contra n", "fig01_tb_vs_n", saida)
+    return _paineis(e1, "Tb", r"$T_{\mathrm{b}}$ (s)", "Tb contra n", "fig01_tb_vs_n", saida)
 
 
 def confrate_vs_n(e1, saida):
     if not e1:
         return aviso_sem_dados("fig02_confrate_vs_n", "sem E1")
-    return _paineis(e1, "ConfRate", "ConfRate: tx confirmadas por s", "Vazão confirmada contra n", "fig02_confrate_vs_n", saida, fmt_oferta=True)
+    return _paineis(e1, "ConfRate", "taxa de confirmação (tx/s)", "Vazão confirmada contra n", "fig02_confrate_vs_n", saida, fmt_oferta=True)
 
 
 def cb_vs_n(e1, saida):
     if not e1:
         return aviso_sem_dados("fig03_cb_vs_n", "sem E1")
-    return _paineis(e1, "Cb", "Cb: tráfego por bloco (MB)", "Tráfego por bloco contra n", "fig03_cb_vs_n", saida)
+    return _paineis(e1, "Cb", r"$C_{\mathrm{b}}$ (MB)", "Tráfego por bloco contra n", "fig03_cb_vs_n", saida)
 
 
 def razao_enlace(e1, saida, mult=10):
@@ -62,9 +61,8 @@ def razao_enlace(e1, saida, mult=10):
     for i in range(len(TODOS)):
         for j in range(len(NS_E1)):
             if not np.isnan(z[i, j]):
-                ax.text(j, i, "%.2g×" % z[i, j], ha="center", va="center", color="w", fontsize=8)
+                ax.text(j, i, ("%.2g×" % z[i, j]).replace(".", ","), ha="center", va="center", color="w", fontsize=8)
     ax.grid(False)
-    ax.set_xlabel("n (validadores)")
-    ax.set_title("Tb restrito / institucional (demanda ×%d·λ_B, Poisson)" % mult)
-    fig.colorbar(im, ax=ax, label="log10 da razão")
+    ax.set_xlabel(r"$n$ (validadores)")
+    fig.colorbar(im, ax=ax, label=r"$\log_{10}$ da razão")
     return salvar(fig, "fig04_razao_enlace", saida)

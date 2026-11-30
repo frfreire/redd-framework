@@ -23,7 +23,13 @@ import analisar  # noqa: E402
 # Okabe-Ito (seguro para daltonismo) por protocolo, e rotulos
 COR = {"pbft": "#0072B2", "tendermint": "#009E73", "hotstuff": "#D55E00", "pos_casper": "#CC79A7", "posa_parlia": "#E69F00"}
 MARCA = {"pbft": "o", "tendermint": "s", "hotstuff": "^", "pos_casper": "D", "posa_parlia": "v"}
-NOME = {"pbft": "PBFT", "tendermint": "Tendermint", "hotstuff": "HotStuff", "pos_casper": "Casper FFG", "posa_parlia": "Parlia"}
+NOME = {"pbft": "pBFT", "tendermint": "Tendermint", "hotstuff": "HotStuff", "pos_casper": "PoS (Casper FFG)", "posa_parlia": "PoSA (Parlia)"}
+LB = r"\lambda_{\mathrm{B}}"
+
+
+def dem(m):
+    """Rotulo do nivel de demanda em notacao do artigo."""
+    return r"$\bar{\lambda} = %s$" % (LB if m == 1 else r"%d\,%s" % (m, LB))
 BFT = ["pbft", "tendermint", "hotstuff"]
 TODOS = ["pbft", "tendermint", "hotstuff", "pos_casper", "posa_parlia"]
 NS_E1 = [4, 16, 64, 128]
@@ -103,11 +109,26 @@ def eixo_n(ax, ns, log=True):
     ax.set_xticks(ns)
     ax.set_xticklabels([str(n) for n in ns])
     ax.minorticks_off()
-    ax.set_xlabel("n (validadores)")
+    ax.set_xlabel(r"$n$ (validadores)")
 
 
 def salvar(fig, nome, saida):
     """Grava PNG e SVG em `saida`; devolve o caminho do PNG."""
+    from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter, ScalarFormatter
+    virg = FuncFormatter(lambda v, _p: ("%g" % v).replace(".", ","))
+    for ax in fig.get_axes():
+        if ax.get_label() == "<colorbar>":
+            ax.yaxis.set_major_formatter(virg)
+            continue
+        if ax.get_yscale() == "linear" and isinstance(ax.yaxis.get_major_formatter(), ScalarFormatter):
+            ax.yaxis.set_major_formatter(virg)
+        elif ax.get_yscale() == "log":
+            lo, hi = ax.get_ylim()
+            # faixa estreita (menos de duas potencias de 10 visiveis): rotula 1, 2 e 5 x 10^k em decimal
+            if math.floor(math.log10(hi)) - math.ceil(math.log10(lo)) < 1:
+                ax.yaxis.set_major_locator(LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
+                ax.yaxis.set_major_formatter(virg)
+                ax.yaxis.set_minor_formatter(NullFormatter())
     out = Path(saida)
     out.mkdir(parents=True, exist_ok=True)
     png = out / (nome + ".png")
