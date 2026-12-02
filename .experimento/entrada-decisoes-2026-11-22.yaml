@@ -1,0 +1,66 @@
+# ENTRADA DO PLANO DE EXECUCAO (docs/plano-execucao-e1e2.md).
+# Fonte: sugestoes do orquestrador de 22/11/2026, ACEITAS EM BLOCO pelo humano ("Acato todas as suas sugestoes").
+# Classificacao: ESCOLHIDO (convencao do estudo, sem norma). Onde ha "regra", o valor sai do piloto por formula, nao por decisao.
+# Nenhum campo abaixo e normativo: L_max, U_max e MAPE sao DESCRITIVOS (ADR-0015 Q19-A).
+versao: 1
+data: 2026-11-22
+decidido_por: humano (Fabricio), registro no jsonl do loop 2
+
+A_fixos:                      # valem desde ja
+  assinatura_individual_B: 64     # Ed25519/ECDSA (RFC 8032)
+  assinatura_agregada_B: 96       # BLS12-381 G2 (draft-irtf-cfrg-bls-signature)
+  parcela_agregada_B: 96
+  overhead_mensagem_B: 10         # igual nos 3 protocolos (ADR-0015 Q3-A)
+  hash_B: 32
+  tx_B: 512                       # caso base; sensibilidade: envelope medido 4698 a 7031 B (Q4-C)
+  banda_no_mbps: {institucional: 100, restrito: 10}   # restrito = convencao; confirmar no piloto que ainda finaliza blocos
+  max_pdv_pct: 0.5                # descritivo
+  fechamento_bloco: {lote_max_tx: 100, tempo_max_s: 2}  # L e T de 12/11 (varrer {10,100,500} e {1,2} como sensibilidade)
+  timeout:
+    metodo: "base = m x RTT medido no piloto sem falha, por n; m=2, sobe a 3 se houver timeout sem falha"
+    delta_fracao_da_base: 0.5
+  variante_pos: MCO2              # intervalo medio de bloco 15 s
+  protocolos: [pbft, tendermint, hotstuff, posa_parlia, pos_casper]   # PoW fora (ADR-0000)
+  lider: {pbft: STABLE, hotstuff: STABLE, ablacao_hotstuff: ROTATING}
+  assinatura_modo: {caso_base: INDIVIDUAL, sensibilidade: AGGREGATED}
+  semantica_de_n: nodes
+  hashcode_jvm: "-XX:+UnlockExperimentalVMOptions -XX:hashCode=2"   # regra de TODA a bateria (Q36) - agora so na NAO REGRESSAO entre commits
+  hashcode_jvm_baterias: "-XX:+UnlockExperimentalVMOptions -XX:hashCode=3"   # DECISAO HUMANA 23/11/2026 (piloto de custo): =2 torna n>=64 inviavel (68 s vs 1,3 s em n=64; >35 min vs 2,8 s em n=128); =3 e deterministico e deu as mesmas saidas
+  baseline_nao_regressao: "commit do main no inicio da execucao do plano"   # substitui o hash 325f4e3, inexistente
+
+B_regras:                     # calculadas pelo piloto; o plano executa a formula, ninguem escolhe numero
+  piloto:
+    n: [4, 16, 64, 128]
+    protocolos: [pbft, tendermint, hotstuff, posa_parlia, pos_casper]
+    sementes_provisorias: 10
+    sem_perfil_sazonal: true
+  lambda_B:
+    regra: "100 * lambda_B = 2.5 * theta_hat(pbft, n=128, W=institucional)"   # os 3 niveis cruzam o joelho; 2.5 = ponto medio de 'duas a tres vezes'
+    resultado_condicional_a_calibracao: true
+  razao_pico_media: {rho: 10, eta: 0.5, W_janela_sobre_P: 0.05}   # eta > W_janela/P
+  periodos_minimos_por_corrida: 5
+  replicacoes: {precisao_relativa: 0.05, r: "maximo entre as metricas criticas sobre dados sem transiente", alerta_se_maior_que: 30}
+  limiares_descritivos:
+    L_max_s: [2, 5, 10]
+    U_max: [0.5, 0.7, 0.9]
+    MAPE_max: 0.10
+  E2:
+    n: 16
+    multiplicador_demanda: 10
+    regimes: [poisson, mmpp2]
+    W: institucional
+    phi: [0, 0.10, 0.30]
+  E1:
+    n: [4, 16, 64, 128]
+    multiplicador_demanda: [1, 10, 100]
+    regimes: [poisson, mmpp2]
+    W: [institucional, restrito]
+  pontos_de_validacao_n: [256, 400, 800]   # fora de qualquer ajuste; so depois do piloto de custo (Q33-A)
+
+C_governanca:
+  aceita_adr: ["0000 (apos corrigir os YAML)", "0010", "0012", "0013", "0015"]   # 'metodo aceito, valores no pre-registro'
+  nao_travam_experimento: ["0008", "0014"]
+  autoriza_corrigir_yaml_de: .experimento/
+  autoriza_instalar: {numpy: "fixada na instalacao", scipy: "fixada na instalacao", statsmodels: "fixada na instalacao"}
+  dono_de_nao_regressao_py: builder do loop 2, sob critic
+  mmpp2: aceito como regime de E1 e E2 (PI-10)
