@@ -67,6 +67,18 @@ class VoteAggregatorTest {
         assertEquals(3, HotStuffConsensusConfig.quorumSize(4));
         assertEquals(5, HotStuffConsensusConfig.quorumSize(7));
         assertEquals(7, HotStuffConsensusConfig.quorumSize(10));
+        assertEquals(86, HotStuffConsensusConfig.quorumSize(128)); // 3f+2: 2f+1 = 85 nao garante um honesto na intersecao
+        assertEquals(534, HotStuffConsensusConfig.quorumSize(800));
+    }
+
+    @Test
+    void quorumGaranteIntersecaoHonestaEVivacidadeParaTodoN() {
+        for (int n = 4; n <= 1200; n++) {
+            int f = HotStuffConsensusConfig.maxFaultyNodes(n);
+            int q = HotStuffConsensusConfig.quorumSize(n);
+            assertTrue(2 * q - n >= f + 1, "intersecao < f+1 em n=" + n);
+            assertTrue(q <= n - f, "quorum inalcancavel em n=" + n);
+        }
     }
 
     @Test

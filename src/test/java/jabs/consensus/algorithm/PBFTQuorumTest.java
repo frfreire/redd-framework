@@ -40,12 +40,35 @@ class PBFTQuorumTest {
         assertEquals(5, PBFT.quorumSize(7));
         assertEquals(3, PBFT.maxFaultyNodes(10));
         assertEquals(7, PBFT.quorumSize(10));
-        // n = 3f+1 e n = 3f+2, 3f+3 (f nao muda ate o proximo multiplo)
-        assertEquals(3, PBFT.quorumSize(5));
-        assertEquals(3, PBFT.quorumSize(6));
-        assertEquals(7, PBFT.quorumSize(11));
-        assertEquals(7, PBFT.quorumSize(12));
+        // n = 3f+1 (2f+1) e n = 3f+2, 3f+3 (f nao muda ate o proximo multiplo, mas o quorum SOBE para manter a intersecao honesta)
+        assertEquals(4, PBFT.quorumSize(5));
+        assertEquals(4, PBFT.quorumSize(6));
+        assertEquals(8, PBFT.quorumSize(11));
+        assertEquals(8, PBFT.quorumSize(12));
         assertEquals(9, PBFT.quorumSize(13));
+        // os n do estudo: 2f+1 so vale em n = 3f+1; 128 e 800 (3f+2) precisam de 2f+2
+        assertEquals(86, PBFT.quorumSize(128));
+        assertEquals(534, PBFT.quorumSize(800));
+        for (int n : new int[] {4, 16, 64, 256, 400}) {
+            assertEquals(2 * PBFT.maxFaultyNodes(n) + 1, PBFT.quorumSize(n), "n=" + n);
+        }
+    }
+
+    /** Propriedade de seguranca e vivacidade para TODO n: dois quorums se intersectam em >= f+1 (>= 1 honesto) e q <= n-f. */
+    @Test
+    void quorumGaranteIntersecaoHonestaEVivacidadeParaTodoN() {
+        for (int n = 4; n <= 1200; n++) {
+            int f = PBFT.maxFaultyNodes(n);
+            int q = PBFT.quorumSize(n);
+            assertTrue(2 * q - n >= f + 1, "intersecao < f+1 em n=" + n);
+            assertTrue(q <= n - f, "quorum inalcancavel com f silenciosos em n=" + n);
+            assertTrue(2 * (q - 1) - n < f + 1, "quorum nao e minimo em n=" + n); // q-1 ja nao bastaria
+        }
+        // o 2f+1 antigo FALHAVA exatamente em n != 3f+1 (ex.: 128 e 800)
+        for (int n : new int[] {128, 800}) {
+            int f = PBFT.maxFaultyNodes(n);
+            assertTrue(2 * (2 * f + 1) - n < f + 1, "2f+1 deveria falhar em n=" + n);
+        }
     }
 
     @Test

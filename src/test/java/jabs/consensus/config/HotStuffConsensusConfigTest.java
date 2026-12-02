@@ -25,11 +25,11 @@ class HotStuffConsensusConfigTest {
 
     @Test
     void quorumComNNaoMultiploDeTresMaisUm() {
-        // n=5,6 -> f=1, quorum 3; n=8,9 -> f=2, quorum 5
-        assertEquals(3, HotStuffConsensusConfig.quorumSize(5));
-        assertEquals(3, HotStuffConsensusConfig.quorumSize(6));
-        assertEquals(5, HotStuffConsensusConfig.quorumSize(8));
-        assertEquals(5, HotStuffConsensusConfig.quorumSize(9));
+        // n=5,6 -> f=1, quorum 4 (2f+1 = 3 deixaria intersecao de 1 = f nos); n=8,9 -> f=2, quorum 6 (2f+1 = 5 nao basta)
+        assertEquals(4, HotStuffConsensusConfig.quorumSize(5));
+        assertEquals(4, HotStuffConsensusConfig.quorumSize(6));
+        assertEquals(6, HotStuffConsensusConfig.quorumSize(8));
+        assertEquals(6, HotStuffConsensusConfig.quorumSize(9));
     }
 
     @Test

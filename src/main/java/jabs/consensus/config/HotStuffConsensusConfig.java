@@ -158,9 +158,13 @@ public final class HotStuffConsensusConfig implements ConsensusAlgorithmConfig {
         return (n - 1) / 3;
     }
 
-    /** Quorum teorico 2f+1, f = floor((n-1)/3). Exige n &gt;= 4. Comparar sempre com {@code >=}. */
+    /**
+     * Quorum minimo com intersecao de pelo menos f+1 nos entre quaisquer dois quorums: {@code q = floor((n+f)/2) + 1}, f = floor((n-1)/3).
+     * Igual a 2f+1 se n = 3f+1; MAIOR que 2f+1 se n = 3f+2 ou 3f+3 (n=128: 86; n=800: 534). Vivacidade: q &lt;= n-f. Exige n &gt;= 4.
+     * Comparar sempre com {@code >=}.
+     */
     public static int quorumSize(int n) {
-        return 2 * maxFaultyNodes(n) + 1;
+        return (n + maxFaultyNodes(n)) / 2 + 1;
     }
 
     /**

@@ -168,11 +168,14 @@ public class PBFT<B extends SingleParentBlock<B>, T extends Tx<T>> extends Abstr
     }
 
     /**
-     * Quorum teorico 2f+1 (f = floor((n-1)/3)): n=4 -> 3, n=7 -> 5, n=10 -> 7.
+     * Quorum minimo que garante que DOIS quorums quaisquer se intersectem em pelo menos f+1 nos (logo, em pelo menos um honesto):
+     * {@code q = ceil((n+f+1)/2) = floor((n+f)/2) + 1}, f = floor((n-1)/3). Coincide com 2f+1 quando n = 3f+1 (n=4 -> 3, 7 -> 5, 10 -> 7, 16 -> 11,
+     * 64 -> 43, 256 -> 171, 400 -> 267) e e MAIOR que 2f+1 quando n = 3f+2 ou 3f+3 (n=128: 86, nao 85; n=800: 534, nao 533). Com 2f+1 em
+     * n = 3f+2 a intersecao e de apenas f nos (podem ser todos bizantinos). Vivacidade: q <= n-f em todo n >= 4.
      * Usado com {@code >=} em {@link #checkVotes} nas fases PREPARE e COMMIT.
      */
     public static int quorumSize(int numAllParticipants) {
-        return 2 * maxFaultyNodes(numAllParticipants) + 1;
+        return (numAllParticipants + maxFaultyNodes(numAllParticipants)) / 2 + 1;
     }
 
     /** Numero de votos (nos distintos) exigido por fase: 2f+1. */

@@ -548,14 +548,22 @@ class MVPComparisonHotStuffTest {
         assertEquals(Files.readString(hon.resolve("mvp-results.csv")), Files.readString(zero.resolve("mvp-results.csv")));
     }
 
+    /**
+     * Emenda 3: com ataque ativo, 0 blocos no HotStuff e RESULTADO (deadlock do lider fixo), nao aborto: o trial vira "travado",
+     * o -deadlock.csv declara 1 de 1 e as metricas ficam -1 (nao medido), NUNCA zero. Sem ataque o 0 blocos continua a abortar
+     * (teste falhaDeTrialNaoGeraLinhaDeZerosNemCsvAgregadoEmQualquerCaixa).
+     */
     @Test
-    void falhaDeTrialSobAtaqueAindaAbortaSemLinhaDeZeros(@TempDir Path tmp) throws IOException {
+    void semBlocosSobAtaqueEDeadlockMedidoNaoAbortaESaiMenosUmNuncaZero(@TempDir Path tmp) throws IOException {
         Path out = tmp.resolve("curto-ataque");
-        IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> rodaAtaque(out, 4, 7, 0.0001, "EQUIVOCATION", "1"));
-        assertTrue(e.getMessage().contains("trial HOTSTUFF falhou"), e.getMessage());
+        rodaAtaque(out, 4, 7, 0.0001, "EQUIVOCATION", "1");
+        List<String> dl = Files.readAllLines(out.resolve("mvp-results-deadlock.csv"));
+        assertEquals("Protocol;n;trials;trialsDeadlock;trialsMedidos", dl.get(0));
+        assertEquals("HOTSTUFF;4;1;1;0", dl.get(1));
         List<String> linhas = Files.readAllLines(out.resolve("mvp-results.csv"));
-        assertTrue(linhas.stream().noneMatch(l -> l.toUpperCase().startsWith("HOTSTUFF")), linhas.toString());
+        String linha = linhas.stream().filter(l -> l.toUpperCase().startsWith("HOTSTUFF")).findFirst().orElseThrow();
+        assertTrue(linha.contains("-1.000000"), "nao medido = -1: " + linha);
+        assertTrue(!linha.contains(";0.000000"), "nunca zero: " + linha);
     }
 
     @Test
