@@ -51,6 +51,19 @@ def r_necessario(x, eps=0.05, alpha=0.05):
     return int(math.ceil((t * s / (eps * abs(m))) ** 2))
 
 
+def semiamplitude_ic(x_ou_dp, n=None, alpha=0.05):
+    """Semiamplitude do IC (1-alpha) da MEDIA: t_{1-alpha/2, n-1} * s / sqrt(n). Aceita a amostra (n=None) ou o desvio amostral `s` com `n` replicacoes.
+    E o que todo "media ± x" das tabelas do estudo significa (NAO o desvio-padrao); n < 2 devolve 0,0."""
+    if n is None:
+        x = np.asarray(x_ou_dp, float)
+        n, s = len(x), (float(x.std(ddof=1)) if len(x) > 1 else 0.0)
+    else:
+        s = float(x_ou_dp)
+    if n < 2:
+        return 0.0
+    return float(stats.t.ppf(1 - alpha / 2, n - 1) * s / math.sqrt(n))
+
+
 def holm(p):
     """Ajuste de Holm (passo descendente) dos p-valores; devolve na ordem original."""
     p = np.asarray(p, float)

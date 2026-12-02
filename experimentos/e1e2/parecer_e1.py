@@ -15,6 +15,7 @@ import yaml
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
+import analise_lib as al  # noqa: E402
 import analisar  # noqa: E402
 import grade  # noqa: E402
 
@@ -23,7 +24,7 @@ PROTOS = ["pbft", "tendermint", "hotstuff", "pos_casper", "posa_parlia"]
 
 def media(linhas, chave):
     v = [l[chave] for l in linhas if l[chave] is not None]
-    return (float(np.mean(v)), float(np.std(v, ddof=1)) if len(v) > 1 else 0.0, len(v)) if v else (None, None, 0)
+    return (float(np.mean(v)), al.semiamplitude_ic(v), len(v)) if v else (None, None, 0)  # media e semiamplitude do IC 95% (t)
 
 
 def tabela(linhas, titulo, metrica, filtro, linhas_por, colunas_por, fmt="%.3f"):
@@ -69,7 +70,7 @@ def main(argv=None):
             out.append("| %s | %d | %.1f | %.2g | %.3f |" % (k, e["gl"], e["F_HC3"], e["p_HC3_holm"], e["omega2"]))
         out.append("")
     ns = [4, 16, 64, 128]
-    out += ["## 3. Tabelas (média ± desvio entre réplicas; regime Poisson; enlace institucional)", ""]
+    out += ["## 3. Tabelas (média ± semiamplitude do IC 95% da média (t de Student); regime Poisson; enlace institucional)", ""]
     base = lambda l: l["regime"] == "poisson" and l["W"] == "institucional"  # noqa: E731
     for mult in (1, 10, 100):
         out += tabela(linhas, "Tb — latência de finalização (s), demanda ×%d λ_B" % mult, "Tb",

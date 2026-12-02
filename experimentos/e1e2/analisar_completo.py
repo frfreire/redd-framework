@@ -75,6 +75,14 @@ def travadas(raiz, bateria):
     import grade
     from collections import Counter
     c = Counter()
+    if not Path(raiz).exists():  # sem os brutos: tabela exportada (so existe para o E2; nas demais baterias nao houve travamento)
+        import csv
+        import dados
+        f = dados.DATASET / "e2_travadas.csv"
+        if bateria == "e2" and f.exists():
+            for r in csv.DictReader(f.open(encoding="utf-8")):
+                c["%s|%g" % (r["protocolo"], float(r["phi"]))] += int(r["travadas"])
+        return dict(sorted(c.items()))
     for cel in grade.celulas(bateria, grade.carregar_entrada()):
         d = Path(raiz) / cel["id"]
         if (d / ".ok").exists():
@@ -187,7 +195,7 @@ def renderizar(rel):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--bateria", required=True, choices=["e1", "e1t", "e2", "validacao", "cv2", "cv2t", "reforco"])
+    ap.add_argument("--bateria", required=True, choices=["e1", "e1t", "e2", "validacao", "cv2", "cv2t", "requorum", "reforco"])
     ap.add_argument("--raiz", required=True)
     ap.add_argument("--raiz-val", default=None, help="so com --bateria e1: raiz da bateria de validacao (n=256,400,800)")
     ap.add_argument("--corte", required=True)

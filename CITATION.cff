@@ -1,31 +1,67 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite it as below."
+message: "Se você usar este artefato (simulador estendido, protocolo experimental, dados e scripts), cite-o como abaixo e cite também o JABS original (ver references)."
+type: software
+title: "REDD+ Framework: artefato de reprodução de 'Sizing Byzantine Consensus for Blockchain-Based REDD+ Registries: Governance, Demand, and Feasibility Frontiers'"
+abstract: >-
+  Extensão do simulador JABS (PBFT, Tendermint, HotStuff, Casper FFG e Parlia com geração de demanda Poisson/MMPP-2, validadores bizantinos por
+  equivocação, medição de tráfego em nível de pacote e fechamento de lote por tempo), protocolo experimental pré-registrado com emendas datadas,
+  baterias E1/E2, validação fora da faixa, sensibilidades, ponte de carga para o Hyperledger Fabric, dados por réplica e scripts de análise,
+  tabelas e figuras. Serve ao artigo sobre fronteiras de viabilidade (número de validadores × demanda) do consenso bizantino em registros REDD+.
 authors:
-- family-names: "Yajam"
-  given-names: "Habib"
-  orcid: "https://orcid.org/0000-0003-4344-7446"
-- family-names: "Ebadi"
-  given-names: "Elnaz"
-- family-names: "Akhaee"
-  given-names: "Mohammad Ali"
-title: "JABS: Just Another Blockchain Simulator"
-version: 0.2.0
-date-released: 2023-06-08
-url: "https://github.com/hyajam/jabs"
+  - family-names: "Freire"
+    given-names: "Fabricio"
+    alias: "frfreire"
+version: 1.0.0
+date-released: 2026-12-01
+repository-code: "https://github.com/frfreire/redd-framework"
+url: "https://github.com/frfreire/redd-framework"
+license: MIT
+keywords:
+  - REDD+
+  - blockchain
+  - consenso bizantino
+  - PBFT
+  - HotStuff
+  - Tendermint
+  - simulação
+  - JABS
+references:
+  - type: software
+    title: "JABS: Just Another Blockchain Simulator"
+    authors:
+      - family-names: "Yajam"
+        given-names: "Habib"
+        orcid: "https://orcid.org/0000-0003-4344-7446"
+      - family-names: "Ebadi"
+        given-names: "Elnaz"
+      - family-names: "Akhaee"
+        given-names: "Mohammad Ali"
+    version: "0.2.1"
+    date-released: 2023-06-08
+    url: "https://github.com/hyajam/jabs"
+    license: MIT
+    notes: "Simulador original sobre o qual este artefato foi construído (a base de código do JABS e seus créditos são preservados em src/ e em LICENSE)."
+  - type: article
+    title: "JABS: A Blockchain Simulator for Researching Consensus Algorithms"
+    authors:
+      - family-names: "Yajam"
+        given-names: "Habib"
+        orcid: "https://orcid.org/0000-0003-4344-7446"
+      - family-names: "Ebadi"
+        given-names: "Elnaz"
+      - family-names: "Akhaee"
+        given-names: "Mohammad Ali"
+    journal: "IEEE Transactions on Network Science and Engineering"
+    year: 2023
+    start: 1
+    end: 12
+    doi: "10.1109/TNSE.2023.3282916"
+    notes: "Metadados conforme o BibTeX do README do JABS; volume e número não confirmados."
 preferred-citation:
-  type: article
+  type: software
+  title: "REDD+ Framework: artefato de reprodução do dimensionamento do consenso bizantino em registros REDD+"
   authors:
-  - family-names: "Yajam"
-    given-names: "Habib"
-    orcid: "https://orcid.org/0000-0003-4344-7446"
-  - family-names: "Ebadi"
-    given-names: "Elnaz"
-  - family-names: "Akhaee"
-    given-names: "Mohammad Ali"
-  doi: "10.1109/TNSE.2023.3282916"
-  journal: "IEEE Transactions on Network Science and Engineering"
-  month: 6
-  start: 1 # First page number
-  end: 12 # Last page number
-  title: "Yajam, Habib and Ebadi, Elnaz and Akhaee, Mohammad Ali"
-  year: 2023
+    - family-names: "Freire"
+      given-names: "Fabricio"
+  year: 2026
+  url: "https://github.com/frfreire/redd-framework"

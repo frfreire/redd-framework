@@ -123,6 +123,17 @@ def piloto(raiz, params):
     return {"precisao_relativa": PRECISAO, "alerta_r": ALERTA_R, "celulas": detalhe, "recomendacao_por_protocolo": rec}
 
 
+CABECALHO_ETH = 543  # bytes de cabecalho de um bloco Ethereum no simulador (BlockSize = 543 + n_tx x s_tx; conferido em Casper e Parlia)
+
+
+def tx_por_bloco(protocolo, tamanhos, s_tx):
+    """Numero de tx por bloco a partir do BlockSize: BFT = tamanho/s_tx; Ethereum (Casper, Parlia) = floor((tamanho - cabecalho)/s_tx)."""
+    tamanhos = np.asarray(tamanhos, float)
+    if protocolo in ("pos_casper", "posa_parlia"):
+        return np.floor(np.maximum(tamanhos - CABECALHO_ETH, 0.0) / s_tx)
+    return tamanhos / s_tx
+
+
 FATORES = ["protocolo", "n", "mult", "regime", "W"]
 FATORES_DA_BATERIA = {"cv2t": ["protocolo", "n", "mult"], "e1t": FATORES, "reforco": FATORES, "cv2": ["protocolo", "n", "mult"], "e1": FATORES, "validacao": ["protocolo", "n", "mult"], "e2": ["protocolo", "phi", "regime"]}  # so os que variam
 
@@ -130,9 +141,17 @@ FATORES_DA_BATERIA = {"cv2t": ["protocolo", "n", "mult"], "e1t": FATORES, "refor
 def dataset(raiz, bateria, params, corte=None, excluidas=None):
     """Uma linha por (celula, replicacao): fatores e metricas por replicacao APOS o corte do transiente.
     `corte` = {protocolo: t0_s} da ANALISE (parametros-analise-emenda2.yaml); ausente = o t0 usado na simulacao (params).
-    Tb = latencia media dos blocos finalizados em t >= t0; Cb = tracafego medio por bloco (MB); ConfRate: PBFT, HotStuff e Tendermint
-    recalculado das tx dos blocos (BlockSize/512) em [t0, ultimo bloco]; Casper e Parlia: o ConfRate do registro (janela da simulacao).
+    Tb = latencia media dos blocos finalizados em t >= t0; Cb = tracafego medio por bloco (MB). ConfRate (REVISADO, item 2.1/2.2 da revisao):
+    UNIFORME nos cinco protocolos = tx dos blocos finalizados em [t0, t_fim] dividido por (t_fim - t0), em que t_fim = fim da janela de
+    medicao (WindowEnd_s do -corrida.csv = ultimo evento da simulacao), NAO o instante do ultimo bloco finalizado. tx por bloco:
+    BFT = BlockSize/s_tx; Casper e Parlia = floor((BlockSize - 543)/s_tx) (cabecalho do bloco Ethereum). Ficam tambem, para comparacao,
+    `ConfRate_registro` (janela da simulacao, t0 antigo) e `ConfRate_ultimo_bloco` (metodo anterior: ate o ultimo bloco).
     Replicacao travada (deadlock) e celula sem .ok ficam fora (esta ultima listada em `ausentes`)."""
+    if not Path(raiz).exists():  # sem os dados brutos: dataset por replicacao versionado (resultados/dataset/<bateria>.csv; ver dados.py)
+        import dados
+        pronto = dados.carregar(bateria)
+        if pronto:
+            return pronto, []
     import grade
     ent = grade.carregar_entrada()
     linhas, ausentes = [], []
@@ -154,13 +173,16 @@ def dataset(raiz, bateria, params, corte=None, excluidas=None):
                     excluidas.append({"celula": cel["id"], "rep": pref, "protocolo": cel["protocolo"], "phi": cel["phi"]})
                 continue
             dem = list(csv.DictReader([x for x in pdem.read_text(encoding="utf-8").splitlines() if x and not x.startswith("#")]))[0]
-            conf = float(dem["ConfRate_tx_per_s"])
-            if cel["protocolo"] in ("pbft", "hotstuff", "tendermint"):
-                conf = float(tam[pos].sum() / float(cel.get("tx_B") or 512.0) / max(tf[-1] - t0, 1e-9))  # s_tx da celula (variante tx_B)
+            conf_reg = float(dem["ConfRate_tx_per_s"])
+            s_tx = float(cel.get("tx_B") or 512.0)
+            ntx = tx_por_bloco(cel["protocolo"], tam, s_tx)
             cor = d / (pref + "-corrida.csv")
             u = ub = None
+            t_fim = float(tf[-1])
             if cor.exists():
                 rr = list(csv.DictReader([x for x in cor.read_text(encoding="utf-8").splitlines() if x and not x.startswith("#")]))
+                if rr:
+                    t_fim = max(float(rr[0]["WindowEnd_s"]), t_fim)  # fim da janela de medicao, nunca antes do ultimo bloco
                 u = float(rr[0]["U_run_max"]) if rr else None
                 ub = float(rr[0]["U_block_max"]) if rr and "U_block_max" in rr[0] and float(rr[0]["U_block_max"]) >= 0 else None
             ltx = None  # CV2: L_tx p95 exato (so em corridas novas, com -tt.csv; "NA" = nenhuma tx com chegada registrada)
@@ -168,7 +190,9 @@ def dataset(raiz, bateria, params, corte=None, excluidas=None):
             if tt.exists():
                 tr = list(csv.DictReader(tt.read_text(encoding="utf-8").splitlines(), delimiter=";"))
                 ltx = float(tr[0]["Tt_p95_s"]) if tr and tr[0]["Tt_p95_s"] != "NA" else None
-            linhas.append({"celula": cel["id"], "Ltx_p95": ltx, "protocolo": cel["protocolo"], "n": cel["n"], "mult": cel["mult"],
+            conf = float(ntx[pos].sum() / max(t_fim - t0, 1e-9))
+            conf_ub = float(ntx[pos].sum() / max(tf[-1] - t0, 1e-9))
+            linhas.append({"celula": cel["id"], "Ltx_p95": ltx, "ConfRate_registro": conf_reg, "ConfRate_ultimo_bloco": conf_ub, "t_fim": t_fim, "protocolo": cel["protocolo"], "n": cel["n"], "mult": cel["mult"],
                            "regime": cel["regime"], "W": cel["W"], "phi": cel["phi"], "rep": pref,
                            "Tb": float(lat[pos].mean()), "Cb": float(cb[pos].mean()), "ConfRate": conf,
                            "ThetaStatus": dem["ThetaStatus"], "U_run_max": u, "U_block_max": ub,
@@ -207,7 +231,7 @@ def main(argv=None):
     p.add_argument("--saida", required=True)
     r = sub.add_parser("resultados")
     r.add_argument("--raiz", required=True)
-    r.add_argument("--bateria", required=True, choices=["e1", "e1t", "e2", "validacao", "cv2", "cv2t", "reforco"])
+    r.add_argument("--bateria", required=True, choices=["e1", "e1t", "e2", "validacao", "cv2", "cv2t", "requorum", "reforco"])
     r.add_argument("--params", required=True)
     r.add_argument("--saida", required=True)
     r.add_argument("--corte", default=None, help="YAML com corte_transiente_analise_s por protocolo (parametros-analise-emenda2.yaml)")

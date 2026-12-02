@@ -82,6 +82,33 @@ class PBFTTamanhosTest {
         }
     }
 
+    /**
+     * Mesma formula exata para outros n, inclusive n = 3f+2 e 3f+3 (5, 8, 9, 14), onde o quorum corrigido difere de 2f+1: o numero de votos
+     * ENVIADOS por altura nao depende do quorum (todos os nos difundem prepare e commit), entao a contabilidade de rede e a mesma;
+     * o que o quorum muda e QUANDO o no finaliza (verificado em verificar_contabilidade.py com o limite inferior 2(q-1) votos).
+     */
+    @Test
+    void consensoPorAlturaSegueAFormulaEmVariosN() throws Exception {
+        int hash = PBFTBlock.PBFT_BLOCK_HASH_SIZE;
+        for (int n : new int[] {5, 8, 9, 14}) {
+            PBFTLANScenario s = new PBFTLANScenario("formula-n" + n, 1L, n, 12.0);
+            s.setMaxFutureHorizon(1000L);
+            s.setLeaderPolicy(PBFTConsensusConfig.LeaderPolicy.STABLE);
+            s.setPbftSignatureSizeBytes(64);
+            s.setPbftMessageOverheadBytes(10);
+            s.run();
+            Map<Long, Long> porAltura = consensoPorAltura(s);
+            assertTrue(porAltura.size() > 3, "ha alturas, n=" + n);
+            long ultima = ((TreeMap<Long, Long>) porAltura).lastKey();
+            long esperado = (long) (n - 1) * (10 + 64) + 2L * n * (n - 1) * (hash + 10 + 64);
+            for (Map.Entry<Long, Long> e : porAltura.entrySet()) {
+                if (e.getKey() != ultima) {
+                    assertEquals(esperado, e.getValue(), "n=" + n + " altura " + e.getKey());
+                }
+            }
+        }
+    }
+
     @Test
     void cenarioSemOsTamanhosFalhaAlto() {
         PBFTLANScenario s = new PBFTLANScenario("sem-tamanhos", 1L, N, 5.0);

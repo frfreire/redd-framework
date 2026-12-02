@@ -13,13 +13,14 @@ import yaml
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
+import analise_lib as al  # noqa: E402
 import analisar  # noqa: E402
 import grade  # noqa: E402
 
 
 def mdp(linhas, chave):
     v = [l[chave] for l in linhas if l.get(chave) is not None]
-    return (float(np.mean(v)), float(np.std(v, ddof=1)) if len(v) > 1 else 0.0, len(v)) if v else (None, None, 0)
+    return (float(np.mean(v)), al.semiamplitude_ic(v), len(v)) if v else (None, None, 0)  # media e semiamplitude do IC 95% (t)
 
 
 def fmt(t, c=3):
@@ -44,7 +45,7 @@ def main(argv=None):
     sens, aus = analisar.dataset(a.raiz_sens, "sensibilidade", params, corte)
     e1, _ = analisar.dataset(a.raiz_e1, "e1", params, corte)
     out = ["# PARECER MECÂNICO — Sensibilidades (emenda 4)", "",
-           "Rotulado **mecânico**: cada variante contra o caso base do E1 (mesmos protocolo, n, demanda, Poisson, enlace institucional; média ± desvio entre réplicas, r = 29). **Nenhum veredito.** Células ausentes: %s." % (aus or "nenhuma"), "",
+           "Rotulado **mecânico**: cada variante contra o caso base do E1 (mesmos protocolo, n, demanda, Poisson, enlace institucional; média ± semiamplitude do IC 95% da média (t), r = 29). **Nenhum veredito.** Células ausentes: %s." % (aus or "nenhuma"), "",
            "## 1. Variantes sem ataque", "",
            "| variante | protocolo | n | demanda | Tb (s) | Tb base (s) | ConfRate (tx/s) | ConfRate base | Cb (MB) | Cb base | L_tx p95 (s) |",
            "|---|---|---|---|---|---|---|---|---|---|---|"]

@@ -85,6 +85,13 @@ def celulas(bateria, entrada=None):
         for proto, n, mult in itertools.product(VALIDACAO_PROTOCOLOS, b["pontos_de_validacao_n"], VALIDACAO_MULT):
             out.append({"id": _id("val", proto, "n%d" % n, "d%d" % mult, "poisson", "institucional"), "bateria": "validacao",
                         "protocolo": proto, "n": n, "mult": mult, "regime": "poisson", "W": "institucional", "phi": 0.0})
+    elif bateria == "requorum":
+        # EMENDA 8: refaz, com o quorum corrigido (q = floor((n+f)/2)+1), TODAS as celulas PBFT/HotStuff com n != 3f+1 (n = 128 e 800) das baterias
+        # ja executadas. Cada celula mantem a `bateria` de origem (sementes, replicacoes, T) e ganha id "rq-<id original>".
+        for orig in ("e1", "e1t", "validacao", "cv2", "cv2t", "sensibilidade"):
+            for c in celulas(orig, e):
+                if c["protocolo"] in ("pbft", "hotstuff") and c["n"] % 3 != 1 and c["phi"] == 0:
+                    out.append(dict(c, id="rq-" + c["id"]))
     elif bateria == "e1t":
         # EMENDA 6: as 240 celulas do E1, identicas, com fechamento de lote por tempo T = 2 s (entrada: fechamento_bloco.tempo_max_s).
         # MESMAS sementes do E1 (pareamento: a demanda e o mesmo fluxo; so T muda).
@@ -140,7 +147,7 @@ def celulas(bateria, entrada=None):
 
 
 def contagem_esperada():
-    return {"piloto": 20, "e1": 240, "e2": 30, "validacao": 18, "sensibilidade": 26, "cv2": 42, "reforco": 96, "fabric_cmp": 4, "e1t": 240, "cv2t": 18}
+    return {"piloto": 20, "e1": 240, "e2": 30, "validacao": 18, "sensibilidade": 26, "cv2": 42, "reforco": 96, "fabric_cmp": 4, "e1t": 240, "cv2t": 18, "requorum": 68}
 
 
 def exigir(params, chaves, onde):

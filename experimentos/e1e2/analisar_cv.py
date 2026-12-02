@@ -168,6 +168,12 @@ def fronteira_observada(linhas, campo, limiares, protos):
     return out
 
 
+def _tem(raiz, bateria):
+    """Ha dados da bateria: diretorio bruto OU dataset versionado (dados.py)."""
+    import dados
+    return Path(raiz).exists() or (dados.DATASET / (bateria + ".csv")).exists()
+
+
 def reforco(raiz, params, corte):
     """Casper e Parlia com r grande: Welch por celula (fim do transiente = maior corte confiavel) e r necessario (precisao 5%) por metrica,
     com o corte do Welch e com o corte provisorio da emenda 2. Mecanico: nao altera nenhum parametro ja usado."""
@@ -208,18 +214,18 @@ def relatorio(raiz_e1, raiz_cv2, raiz_val, corte, params, entrada, raiz_ref=None
     lim = entrada["B_regras"]["limiares_descritivos"]
     rel = {"e1_ausentes": aus1, "validacao_ausentes": ausv, "candidatos_Tb": candidatos(e1, val, entrada),
            "CV1a": cv1a(e1 + val, params, entrada), "CV3_fronteira_U_block_max": fronteira_observada(e1 + val, "U_block_max", lim["U_max"], BFT)}
-    if raiz_cv2 and Path(raiz_cv2).exists():
+    if raiz_cv2 and _tem(raiz_cv2, "cv2"):
         cv2, auscv = analisar.dataset(raiz_cv2, "cv2", params, corte)
         rel["cv2_ausentes"] = auscv
         rel["CV2_fronteira_Ltx_p95"] = fronteira_observada(cv2, "Ltx_p95", lim["L_max_s"], BFT)
     else:
         rel["CV2_fronteira_Ltx_p95"] = "NAO_MEDIDO (bateria cv2 nao executada)"
-    if raiz_e1t and raiz_cv2t and Path(raiz_e1t).exists() and Path(raiz_cv2t).exists():
+    if raiz_e1t and raiz_cv2t and _tem(raiz_e1t, "e1t") and _tem(raiz_cv2t, "cv2t"):
         # com T (emenda 7): E1T cobre n = 4..128 (r = 29) e cv2t n = 256, 400, 800 (r = 10); sem T: cv2 (r = 10)
         e1t, a1 = analisar.dataset(raiz_e1t, "e1t", params, corte)
         c2t, a2 = analisar.dataset(raiz_cv2t, "cv2t", params, corte)
         sem = rel_sem_t = None
-        if raiz_cv2 and Path(raiz_cv2).exists():
+        if raiz_cv2 and _tem(raiz_cv2, "cv2"):
             sem, _ = analisar.dataset(raiz_cv2, "cv2", params, corte)
         rel["com_T"] = {"ausentes": a1 + a2,
                         "CV2_fronteira_Ltx_p95_com_T": fronteira_observada(e1t + c2t, "Ltx_p95", lim["L_max_s"], BFT),
