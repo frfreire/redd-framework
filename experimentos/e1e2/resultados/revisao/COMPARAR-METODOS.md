@@ -12,6 +12,6 @@ Previsão fora da amostra: treino com n ≤ 128 (E1T), teste com n = 256, 400, 8
 | M5 limite analítico de banda (sem calibração) | 100% (36 de 36) | 94.4% | 2 | 0 | 94.4% |
 | M6 limite analítico calibrado em n = 128 (1 parâmetro) | 100% (36 de 36) | 100.0% | 0 | 0 | 100.0% |
 
-Capacidade medida a 100·λ_B em n = 128 / limite analítico B/((n−1)·s_tx): pbft 0.95, tendermint 1.18, hotstuff 0.64 (c < 1: o protocolo gasta banda além do uplink do líder; HotStuff tem mais fases).
+Capacidade medida a 100·λ_B em n = 128 / limite analítico B/((n−1)·s_tx): pbft 0.95, tendermint 1.18, hotstuff 0.63 (c < 1: o protocolo gasta banda além do uplink do líder; HotStuff tem mais fases).
 
 Leitura: M1 (método proposto) nunca erra porque só decide o que mediu (cobertura baixa, sem extrapolar); os metamodelos de forma livre (M2–M4) decidem sempre e erram; o limite analítico de banda calibrado com um parâmetro (M6) é o que melhor combina cobertura e acurácia **neste conjunto**, e é o candidato natural a modelo preditivo, que **deve ser pré-registrado antes de uma nova validação** (a forma foi escolhida depois de ver os dados de teste).

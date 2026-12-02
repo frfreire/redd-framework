@@ -12,7 +12,7 @@ Bateria `e1` (6960 réplicas, 240 células). t de Student com r−1 graus de lib
 | tendermint | Tb | 1165 | 1273 | 1168 | 1.09 |
 | tendermint | Cb | 389 | 425 | 391 | 1.09 |
 | tendermint | ConfRate | 163 | 178 | 165 | 1.09 |
-| hotstuff | Tb | 23 | 25 | 25 | 1.09 |
+| hotstuff | Tb | 23 | 26 | 26 | 1.13 |
 | hotstuff | Cb | 1 | 1 | 3 | 1.00 |
 | hotstuff | ConfRate | 176 | 193 | 179 | 1.10 |
 | pos_casper | Tb | 16 | 17 | 18 | 1.06 |
@@ -34,9 +34,9 @@ A distribuição t (com a fórmula de um passo, df do piloto) dá r maior que a 
 | tendermint | Tb | 0.06% | 7.33% | 33.12% | 44 de 48 |
 | tendermint | Cb | 0.60% | 11.26% | 19.13% | 41 de 48 |
 | tendermint | ConfRate | 1.59% | 11.15% | 12.37% | 30 de 48 |
-| hotstuff | Tb | 0.08% | 3.66% | 4.56% | 48 de 48 |
+| hotstuff | Tb | 0.08% | 3.66% | 4.65% | 48 de 48 |
 | hotstuff | Cb | 0.01% | 0.03% | 0.43% | 48 de 48 |
-| hotstuff | ConfRate | 1.36% | 11.11% | 12.87% | 32 de 48 |
+| hotstuff | ConfRate | 1.34% | 11.11% | 12.87% | 32 de 48 |
 | pos_casper | Tb | 3.12% | 3.60% | 3.78% | 48 de 48 |
 | pos_casper | Cb | 5.78% | 7.74% | 8.47% | 5 de 48 |
 | pos_casper | ConfRate | 3.06% | 3.57% | 3.81% | 48 de 48 |

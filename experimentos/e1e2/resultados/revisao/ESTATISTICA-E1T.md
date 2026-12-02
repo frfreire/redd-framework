@@ -12,7 +12,7 @@ Bateria `e1t` (6960 réplicas, 240 células). t de Student com r−1 graus de li
 | tendermint | Tb | 1130 | 1234 | 1132 | 1.09 |
 | tendermint | Cb | 420 | 459 | 423 | 1.09 |
 | tendermint | ConfRate | 168 | 184 | 171 | 1.10 |
-| hotstuff | Tb | 21 | 23 | 24 | 1.10 |
+| hotstuff | Tb | 20 | 22 | 23 | 1.10 |
 | hotstuff | Cb | 1 | 1 | 3 | 1.00 |
 | hotstuff | ConfRate | 184 | 200 | 186 | 1.09 |
 | pos_casper | Tb | 17 | 19 | 20 | 1.12 |
@@ -34,7 +34,7 @@ A distribuição t (com a fórmula de um passo, df do piloto) dá r maior que a 
 | tendermint | Tb | 0.06% | 6.49% | 32.61% | 44 de 48 |
 | tendermint | Cb | 1.01% | 11.29% | 19.88% | 40 de 48 |
 | tendermint | ConfRate | 1.40% | 11.15% | 12.56% | 31 de 48 |
-| hotstuff | Tb | 0.08% | 3.61% | 4.43% | 48 de 48 |
+| hotstuff | Tb | 0.08% | 3.61% | 4.30% | 48 de 48 |
 | hotstuff | Cb | 0.01% | 0.04% | 0.21% | 48 de 48 |
 | hotstuff | ConfRate | 1.43% | 11.26% | 13.13% | 32 de 48 |
 | pos_casper | Tb | 3.12% | 3.53% | 3.98% | 48 de 48 |

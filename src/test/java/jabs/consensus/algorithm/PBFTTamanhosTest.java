@@ -102,7 +102,7 @@ class PBFTTamanhosTest {
             long ultima = ((TreeMap<Long, Long>) porAltura).lastKey();
             long esperado = (long) (n - 1) * (10 + 64) + 2L * n * (n - 1) * (hash + 10 + 64);
             for (Map.Entry<Long, Long> e : porAltura.entrySet()) {
-                if (e.getKey() != ultima) {
+                if (e.getKey() < ultima - 1) { // as duas ultimas alturas podem estar em voo no fim da simulacao
                     assertEquals(esperado, e.getValue(), "n=" + n + " altura " + e.getKey());
                 }
             }

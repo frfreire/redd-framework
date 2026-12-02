@@ -10,7 +10,7 @@ Dados: `e1t.csv` (réplicas Poisson: 3480). `razão = ConfRate / (demanda × λ_
 | tendermint | NOT_SATURATED | 522 | 1.002 | 0.893–1.081 | 494 | 28 |
 | tendermint | SATURATED | 170 | 0.494 | 0.048–0.882 | 0 | 170 |
 | tendermint | NOT_MEASURED | 4 | 0.046 | 0.046–0.046 | 0 | 4 |
-| hotstuff | NOT_SATURATED | 464 | 1.001 | 0.905–1.096 | 424 | 40 |
+| hotstuff | NOT_SATURATED | 464 | 1.002 | 0.905–1.096 | 424 | 40 |
 | hotstuff | SATURATED | 174 | 0.510 | 0.066–0.760 | 0 | 174 |
 | hotstuff | NOT_MEASURED | 58 | 0.293 | 0.027–0.293 | 0 | 58 |
 | pos_casper | NOT_SATURATED | 4 | 1.110 | 1.014–1.175 | 4 | 0 |

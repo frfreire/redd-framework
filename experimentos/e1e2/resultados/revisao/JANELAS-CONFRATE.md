@@ -17,9 +17,9 @@ Bateria `e1`, 6960 réplicas. Mecânico, sem veredito.
 
 | protocolo | n réplicas | registro / corrigido | último-bloco / corrigido | maior desvio do último-bloco (%) | maior desvio do registro (%) |
 |---|---|---|---|---|---|
-| pbft | 1392 | 1.000 | 1.0005 | 5.34 | 92.53 |
+| pbft | 1392 | 1.000 | 1.0005 | 5.43 | 93.91 |
 | tendermint | 1392 | 0.998 | 1.0004 | 3.65 | 65.29 |
-| hotstuff | 1392 | 0.999 | 1.0014 | 7.08 | 66.52 |
+| hotstuff | 1392 | 1.000 | 1.0013 | 6.99 | 66.52 |
 | pos_casper | 1392 | 1.014 | 1.0538 | 25.39 | 16.18 |
 | posa_parlia | 1392 | 0.987 | 1.0190 | 4.08 | 8.34 |
 
